@@ -1,1 +1,62 @@
-export default function Budgets(){return <div className="card">Budgets</div>;}
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { useApp } from '../store';
+import Modal from '../Modal';
+import { monthNow } from '../currencies';
+
+export default function Budgets() {
+  const { t, fmt } = useApp();
+  const [month, setMonth] = useState(monthNow());
+  const [rows, setRows] = useState([]);
+  const [cats, setCats] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const load = () => api('/budgets?month=' + month).then(setRows);
+  useEffect(load, [month]);
+  useEffect(() => { api('/categories').then((c) => setCats(c.filter((x) => x.type === 'expense'))); }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    await api('/budgets', { method: 'PUT', body: edit });
+    setEdit(null); load();
+  }
+  async function del(b) { if (confirm(t('confirmDelete'))) { await api(`/budgets/${b.id}`, { method: 'DELETE' }); load(); } }
+
+  const totalB = rows.reduce((s, r) => s + r.amount, 0), totalS = rows.reduce((s, r) => s + r.spent, 0);
+
+  return (
+    <>
+      <div className="page-head"><h1>{t('budgets')}</h1><div className="spacer" />
+        <input type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <button className="btn primary" onClick={() => setEdit({ category_id: '', amount: '' })}>+ {t('add')}</button></div>
+      <p className="muted">{t('budgetNote')}</p>
+      {rows.length > 0 && <div className="card stat" style={{ marginBottom: 16 }}>
+        <div className="label">{t('total')}: {t('spent')} / {t('budget')}</div>
+        <div className="value">{fmt(totalS)} / {fmt(totalB)}</div></div>}
+      <div className="grid g2e">
+        {rows.map((b) => {
+          const pct = Math.min(100, (b.spent / b.amount) * 100), over = b.spent > b.amount;
+          return (
+            <div className="card" key={b.id}>
+              <div className="row"><span className="dot" style={{ background: b.color }} /><b>{b.icon} {b.name}</b><div className="spacer" />
+                <button className="btn sm" onClick={() => setEdit({ category_id: b.category_id, amount: b.amount })}>✏️</button>
+                <button className="btn sm danger" onClick={() => del(b)}>🗑️</button></div>
+              <div className={'bar ' + (over ? 'over' : '')} style={{ margin: '12px 0 8px' }}><div style={{ width: pct + '%' }} /></div>
+              <div className="row"><span>{t('spent')}: <b>{fmt(b.spent)}</b> / {fmt(b.amount)}</span><div className="spacer" />
+                <span className={over ? 'neg' : 'pos'}>{over ? `${t('over')} ${fmt(b.spent - b.amount)}` : `${t('left')} ${fmt(b.amount - b.spent)}`}</span></div>
+            </div>);
+        })}
+      </div>
+      {rows.length === 0 && <div className="card"><p className="muted">{t('none')}</p></div>}
+      {edit && (
+        <Modal onClose={() => setEdit(null)} title={t('budget')}>
+          <form onSubmit={save}>
+            <label>{t('category')}<select value={edit.category_id} onChange={(e) => setEdit({ ...edit, category_id: e.target.value })} required>
+              <option value="" />{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select></label>
+            <label>{t('budget')}<input type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} required /></label>
+            <div className="row"><button className="btn primary">{t('save')}</button>
+              <button type="button" className="btn" onClick={() => setEdit(null)}>{t('cancel')}</button></div>
+          </form>
+        </Modal>)}
+    </>
+  );
+}
