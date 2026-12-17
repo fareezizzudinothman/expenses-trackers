@@ -1,57 +1,196 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { api } from '../api';
 import { useApp } from '../store';
-import { monthNow } from '../currencies';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend } from 'recharts';
+import { monthNow, today } from '../currencies';
+
+const shiftMonth = (m, n) => {
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const daysIn = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); };
+const axis = { stroke: 'var(--chart-axis)', tick: { fill: 'var(--muted)', fontSize: 12 }, tickLine: false };
+
+function ChartTip({ active, payload, label, title, fmt }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="tip">
+      <div className="muted">{title(label)}</div>
+      {payload.filter((p) => p.value != null).map((p) => (
+        <div className="tip-row" key={p.dataKey}><i style={{ background: p.color }} /><b>{fmt(p.value)}</b><span>{p.name}</span></div>
+      ))}
+    </div>
+  );
+}
+
+// A chart card with a legend and a table view of the same numbers.
+function ChartCard({ title, series, rows, head, rowLabel, fmt, t, children }) {
+  const [table, setTable] = useState(false);
+  return (
+    <section className="card">
+      <div className="card-head"><h3>{title}</h3>
+        <button className="link-btn" onClick={() => setTable(!table)}>{t(table ? 'showChart' : 'showTable')}</button></div>
+      {table ? (
+        <div className="table-scroll"><table>
+          <thead><tr><th>{head}</th>{series.map((s) => <th className="num" key={s.key}>{s.name}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}><td>{rowLabel(r)}</td>
+            {series.map((s) => <td className="num" key={s.key}>{r[s.key] == null ? '–' : fmt(r[s.key])}</td>)}</tr>)}</tbody>
+        </table></div>
+      ) : (<>
+        <div className="legend">{series.map((s) => <span key={s.key}><i className={s.line ? 'line' : ''} style={{ background: s.color }} />{s.name}</span>)}</div>
+        <div className="plot">{children}</div></>)}
+    </section>
+  );
+}
+
+function RankedBars({ items, fmt, t }) {
+  if (!items.length) return <p className="muted">{t('none')}</p>;
+  const max = Math.max(...items.map((i) => i.total));
+  const sum = items.reduce((s, i) => s + i.total, 0);
+  return items.map((i) => (
+    <div className="rank" key={i.label}>
+      <div className="rank-top"><span>{i.label}</span><span><b>{fmt(i.total)}</b> <small className="muted">{Math.round((i.total / sum) * 100)}%</small></span></div>
+      <div className="rank-bar" style={{ width: `${(i.total / max) * 100}%` }} />
+    </div>
+  ));
+}
+
+function Delta({ now, before, upIsGood, label, t }) {
+  if (!before) return <div className="sub">{t('noCompare')}</div>;
+  const pct = Math.round(((now - before) / before) * 100);
+  const cls = pct === 0 ? '' : (pct > 0) === upIsGood ? 'pos' : 'neg';
+  return <div className="sub"><b className={cls}>{pct > 0 ? '▲' : pct < 0 ? '▼' : ''} {Math.abs(pct)}%</b> {label}</div>;
+}
 
 export default function Dashboard() {
-  const { t, fmt, user } = useApp();
+  const { t, fmt, user, lang } = useApp();
   const [month, setMonth] = useState(monthNow());
   const [d, setD] = useState(null);
-  useEffect(() => { api('/dashboard?month=' + month).then(setD); }, [month]);
-  if (!d) return null;
-  const bal = d.income - d.expense;
-  const tip = { contentStyle: { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8 }, formatter: (v) => fmt(v) };
+  const [budgets, setBudgets] = useState([]);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    let stale = false;
+    setErr('');
+    Promise.all([api('/dashboard?month=' + month), api('/budgets?month=' + month)])
+      .then(([a, b]) => { if (!stale) { setD(a); setBudgets(b); } })
+      .catch((e) => { if (!stale) setErr(e.message); });
+    return () => { stale = true; };
+  }, [month]);
+
+  if (!d) return err ? <div className="error">{t(err)}</div> : null;
+
+  const locale = lang === 'ms' ? 'ms-MY' : 'en-MY';
+  const monthName = (m, o) => new Date(m + '-01T00:00').toLocaleDateString(locale, o);
+  const shown = d.month;
+  const prev = shiftMonth(shown, -1);
+  const isCurrent = shown === monthNow();
+  const lastDay = isCurrent ? Number(today().slice(8)) : daysIn(shown);
+
+  // The running month is compared with the same days of last month, a finished one with all of it.
+  const prevTotal = (k) => d.daily.filter((r) => r.month === prev && (!isCurrent || r.day <= lastDay)).reduce((s, r) => s + r[k], 0);
+  const vs = t(isCurrent ? 'vsPeriod' : 'vsMonth');
+  const balance = d.income - d.expense;
+
+  const spent = (m, day) => d.daily.find((r) => r.month === m && r.day === day)?.expense || 0;
+  const lastSpendDay = Math.max(lastDay, ...d.daily.filter((r) => r.month === shown).map((r) => r.day));
+  let a = 0, b = 0;
+  const pace = Array.from({ length: Math.max(daysIn(shown), daysIn(prev)) }, (_, i) => {
+    const day = i + 1; a += spent(shown, day); b += spent(prev, day);
+    return { day, current: day <= lastSpendDay && day <= daysIn(shown) ? a : null, previous: day <= daysIn(prev) ? b : null };
+  });
+
+  const short = (v) => new Intl.NumberFormat(locale, { notation: v >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(v);
+  const flow = [
+    { key: 'income', name: t('income'), color: 'var(--chart-income)' },
+    { key: 'expense', name: t('expense'), color: 'var(--chart-expense)' }];
+  const paceSeries = [
+    { key: 'current', name: monthName(shown, { month: 'long' }), color: 'var(--chart-expense)', line: true },
+    { key: 'previous', name: monthName(prev, { month: 'long' }), color: 'var(--chart-context)', line: true }];
+  const empty = !d.recent.length;
 
   return (
-    <>
-      <div className="page-head"><h1>{t('dashboard')}</h1><div className="spacer" />
-        <input type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
-      <div className="grid g3" style={{ marginBottom: 16 }}>
-        <div className="card stat"><div className="label">{t('income')}</div><div className="value pos">{fmt(d.income)}</div></div>
-        <div className="card stat"><div className="label">{t('expense')}</div><div className="value neg">{fmt(d.expense)}</div></div>
-        <div className="card stat"><div className="label">{t('balance')}</div><div className={'value ' + (bal >= 0 ? 'pos' : 'neg')}>{fmt(bal)}</div></div>
-      </div>
-      <div className="grid g2" style={{ marginBottom: 16 }}>
-        <div className="card"><h3>{t('last6')}</h3>
-          <div style={{ height: 260 }}><ResponsiveContainer>
-            <BarChart data={d.series}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="month" stroke="var(--muted)" fontSize={12} /><YAxis stroke="var(--muted)" fontSize={12} width={50} />
-              <Tooltip {...tip} /><Legend />
-              <Bar dataKey="income" name={t('income')} fill="#16a34a" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expense" name={t('expense')} fill="#dc2626" radius={[4, 4, 0, 0]} />
-            </BarChart></ResponsiveContainer></div></div>
-        <div className="card"><h3>{t('byCategory')}</h3>
-          {d.by_category.length === 0 ? <p className="muted">{t('none')}</p> : (
-            <div style={{ height: 260 }}><ResponsiveContainer>
-              <PieChart><Pie data={d.by_category} dataKey="total" nameKey="name" innerRadius={50} outerRadius={85}>
-                {d.by_category.map((c, i) => <Cell key={i} fill={c.color} />)}</Pie><Tooltip {...tip} /></PieChart>
-            </ResponsiveContainer></div>)}
+    <div className={month !== shown && !err ? 'refetching' : ''}>
+      <div className="page-head">
+        <div><h1>{t('hello')}, {user.username}</h1>
+          <span className="muted">{monthName(shown, { month: 'long', year: 'numeric' })}</span></div>
+        <div className="spacer" />
+        <div className="month-nav">
+          <button className="btn" aria-label={t('prevMonth')} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+          <input type="month" aria-label={t('month')} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          <button className="btn" aria-label={t('nextMonth')} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
         </div>
+        <Link className="btn primary" to="/transactions" state={{ add: true }}>+ {t('addTx')}</Link>
       </div>
-      <div className="grid g2e">
-        <div className="card"><h3>{t('byCategory')}</h3>
-          {d.by_category.map((c) => (
-            <div className="list-item" key={c.name}><span className="dot" style={{ background: c.color }} />
-              <span>{c.icon} {c.name}</span><span className="spacer" /><b>{fmt(c.total)}</b></div>))}
-          {d.by_category.length === 0 && <p className="muted">{t('none')}</p>}</div>
-        <div className="card"><h3>{t('recent')}</h3>
-          {d.recent.map((r) => (
-            <div className="list-item" key={r.id}><span>{r.category_icon}</span>
-              <div><b>{r.category_name}</b><div className="muted" style={{ fontSize: '.8rem' }}>{r.tx_date.slice(0, 10)} {r.note}</div></div>
-              <span className="spacer" /><b className={r.type === 'income' ? 'pos' : 'neg'}>{r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}</b></div>))}
-          {d.recent.length === 0 && <p className="muted">{t('none')}</p>}</div>
-      </div>
-    </>
+      {err && <p className="error">{t(err)}</p>}
+
+      {empty ? (
+        <div className="card empty"><h2>{t('welcome')}</h2><p className="muted">{t('welcomeHint')}</p>
+          <Link className="btn primary" to="/transactions" state={{ add: true }}>+ {t('addTx')}</Link></div>
+      ) : (<>
+        <div className="kpis">
+          <div className="card kpi hero"><div className="label">{t('balance')}</div><div className="value">{fmt(balance)}</div>
+            {d.income > 0 && balance >= 0 && <div className="sub">{Math.round((balance / d.income) * 100)}% {t('savingsRate')}</div>}</div>
+          <div className="card kpi"><div className="label"><i className="dot" style={{ background: 'var(--chart-income)' }} /> {t('income')}</div>
+            <div className="value">{fmt(d.income)}</div><Delta now={d.income} before={prevTotal('income')} upIsGood label={vs} t={t} /></div>
+          <div className="card kpi"><div className="label"><i className="dot" style={{ background: 'var(--chart-expense)' }} /> {t('expense')}</div>
+            <div className="value">{fmt(d.expense)}</div><Delta now={d.expense} before={prevTotal('expense')} upIsGood={false} label={vs} t={t} /></div>
+          <div className="card kpi"><div className="label">{t('dailyAvg')}</div>
+            <div className="value">{fmt(d.expense / lastDay)}</div><div className="sub">{t('perDays').replace('{n}', lastDay)}</div></div>
+        </div>
+
+        <div className="grid g2 dash-row">
+          <ChartCard title={`${t('cashflow')}, ${t('last6').toLowerCase()}`} series={flow} rows={d.series} head={t('month')}
+            rowLabel={(r) => monthName(r.month, { month: 'short', year: 'numeric' })} fmt={fmt} t={t}>
+            <ResponsiveContainer><BarChart data={d.series} barGap={2} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+              <XAxis dataKey="month" {...axis} tickFormatter={(m) => monthName(m, { month: 'short' })} />
+              <YAxis {...axis} axisLine={false} width={48} tickFormatter={short} />
+              <Tooltip cursor={{ fill: 'var(--chart-grid)', opacity: 0.5 }} content={<ChartTip fmt={fmt} title={(m) => monthName(m, { month: 'long', year: 'numeric' })} />} />
+              {flow.map((s) => <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
+            </BarChart></ResponsiveContainer>
+          </ChartCard>
+          <section className="card"><div className="card-head"><h3>{t('byCategory')}</h3></div>
+            <RankedBars fmt={fmt} t={t} items={d.by_category.map((c) => ({ label: `${c.icon} ${c.name}`, total: c.total }))} /></section>
+        </div>
+
+        <div className="grid g2 dash-row">
+          <ChartCard title={t('spendPace')} series={paceSeries} rows={pace} head={t('day')} rowLabel={(r) => r.day} fmt={fmt} t={t}>
+            <ResponsiveContainer><LineChart data={pace} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+              <XAxis dataKey="day" {...axis} ticks={[1, 5, 10, 15, 20, 25, 30]} interval={0} />
+              <YAxis {...axis} axisLine={false} width={48} tickFormatter={short} />
+              <Tooltip cursor={{ stroke: 'var(--chart-axis)' }} content={<ChartTip fmt={fmt} title={(n) => `${t('day')} ${n}`} />} />
+              {[...paceSeries].reverse().map((s) => <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2}
+                dot={false} activeDot={{ r: 5, stroke: 'var(--card)', strokeWidth: 2 }} isAnimationActive={false} />)}
+            </LineChart></ResponsiveContainer>
+          </ChartCard>
+          <section className="card"><div className="card-head"><h3>{t('budgetStatus')}</h3><Link to="/budgets">{t(budgets.length ? 'viewAll' : 'setBudget')}</Link></div>
+            {budgets.length === 0 && <p className="muted">{t('none')}</p>}
+            {budgets.map((x) => {
+              const r = x.spent / x.amount, st = r > 1 ? 'over' : r >= 0.8 ? 'near' : 'ok';
+              return (
+                <div className="rank" key={x.id}>
+                  <div className="rank-top"><span>{x.icon} {x.name}</span>
+                    <small>{{ over: '⚠️ ' + t('over'), near: '🔔 ' + t('nearLimit'), ok: '✓ ' + t('onTrack') }[st]}</small></div>
+                  <div className={'meter ' + st}><div style={{ width: `${Math.min(100, r * 100)}%` }} /></div>
+                  <small className="muted">{fmt(x.spent)} / {fmt(x.amount)}</small>
+                </div>);
+            })}</section>
+        </div>
+
+        <div className="grid g2">
+          <section className="card"><div className="card-head"><h3>{t('recent')}</h3><Link to="/transactions">{t('viewAll')}</Link></div>
+            {d.recent.map((r) => (
+              <div className="list-item" key={r.id}><span className="cat-icon">{r.category_icon}</span>
+                <div className="grow"><b>{r.category_name}</b><div className="muted small">{new Date(r.tx_date + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short' })}{r.note && ` · ${r.note}`}</div></div>
+                <b className={r.type === 'income' ? 'pos' : ''}>{r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}</b></div>))}</section>
+          <section className="card"><div className="card-head"><h3>{t('byPayment')}</h3></div>
+            <RankedBars fmt={fmt} t={t} items={d.by_payment.map((p) => ({ label: t(p.payment_method), total: p.total }))} /></section>
+        </div>
+      </>)}
+    </div>
   );
 }

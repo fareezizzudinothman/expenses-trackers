@@ -25,11 +25,25 @@ router.get('/', async (req, res) => {
      LEFT JOIN transactions t ON t.user_id=$1 AND date_trunc('month', t.tx_date) = m
      GROUP BY m ORDER BY m`, [uid, start]);
 
+  // Daily totals for the selected and previous month (client compares like-for-like periods).
+  const daily = await pool.query(
+    `SELECT to_char(tx_date, 'YYYY-MM') AS month, extract(day FROM tx_date)::int AS day,
+       COALESCE(SUM(amount_base) FILTER (WHERE type='income'),0)::float AS income,
+       COALESCE(SUM(amount_base) FILTER (WHERE type='expense'),0)::float AS expense
+     FROM transactions WHERE user_id=$1 AND tx_date >= $2::date - interval '1 month' AND tx_date < $2::date + interval '1 month'
+     GROUP BY 1, 2 ORDER BY 1, 2`, [uid, start]);
+
+  const byPayment = await pool.query(
+    `SELECT payment_method, SUM(amount_base)::float AS total FROM transactions
+     WHERE user_id=$1 AND type='expense' AND tx_date >= $2::date AND tx_date < $2::date + interval '1 month'
+     GROUP BY 1 ORDER BY total DESC`, [uid, start]);
+
   const recent = await pool.query(
     `SELECT t.*, c.name AS category_name, c.icon AS category_icon FROM transactions t
      JOIN categories c ON c.id=t.category_id WHERE t.user_id=$1 ORDER BY t.tx_date DESC, t.id DESC LIMIT 6`, [uid]);
 
-  res.json({ month, income: sum('income'), expense: sum('expense'), by_category: byCat.rows, series: series.rows, recent: recent.rows });
+  res.json({ month, income: sum('income'), expense: sum('expense'), by_category: byCat.rows,
+    daily: daily.rows, by_payment: byPayment.rows, series: series.rows, recent: recent.rows });
 });
 
 module.exports = router;
