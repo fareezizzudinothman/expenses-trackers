@@ -23,17 +23,25 @@ async function build(userId, b) {
 }
 
 const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
-    r.total_payments, r.paid_before + (SELECT COUNT(*) FROM transactions x WHERE x.recurring_id=r.id AND x.recurring_month<=t.recurring_month)::int AS payment_no
+    r.total_payments, r.paid_before + (SELECT COALESCE(SUM(x.covers),0) FROM transactions x WHERE x.recurring_id=r.id AND x.recurring_month<=t.recurring_month)::int AS payment_no
   FROM transactions t JOIN categories c ON c.id=t.category_id LEFT JOIN recurring r ON r.id=t.recurring_id`;
 
 router.get('/', async (req, res) => {
   const { month, type, category_id, q } = req.query;
-  const p = [req.user.id]; let w = 'WHERE t.user_id=$1';
-  if (/^\d{4}-\d{2}$/.test(month || '')) { p.push(month + '-01'); w += ` AND t.tx_date >= $${p.length}::date AND t.tx_date < $${p.length}::date + interval '1 month'`; }
+  const p = [req.user.id]; let w = 'WHERE t.user_id=$1', order = '';
+  if (/^\d{4}-\d{2}$/.test(month || '')) {
+    p.push(month + '-01');
+    const from = `$${p.length}::date`;
+    // The current month also lists earlier fixed items that are still waiting to be paid, at the top.
+    const late = `(NOT t.paid AND t.tx_date < ${from})`;
+    const inMonth = `(t.tx_date >= ${from} AND t.tx_date < ${from} + interval '1 month')`;
+    if (month === today().slice(0, 7)) { w += ` AND (${inMonth} OR ${late})`; order = `${late} DESC, `; }
+    else w += ` AND ${inMonth}`;
+  }
   if (['income', 'expense'].includes(type)) { p.push(type); w += ` AND t.type=$${p.length}`; }
   if (category_id) { p.push(category_id); w += ` AND t.category_id=$${p.length}`; }
   if (q) { p.push(`%${q}%`); w += ` AND t.note ILIKE $${p.length}`; }
-  const { rows } = await pool.query(`${SELECT} ${w} ORDER BY t.tx_date DESC, t.id DESC LIMIT 1000`, p);
+  const { rows } = await pool.query(`${SELECT} ${w} ORDER BY ${order}t.tx_date DESC, t.id DESC LIMIT 1000`, p);
   res.json(rows);
 });
 
@@ -57,11 +65,10 @@ router.put('/:id', async (req, res) => {
   } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
 });
 
-// Marks a fixed item as paid. The date becomes today, unless that would move it to another month.
+// Marks a fixed item as paid today, so it counts in the month whose money paid for it.
 router.put('/:id/pay', async (req, res) => {
   const r = await pool.query(
-    `UPDATE transactions SET paid=TRUE,
-       tx_date = CASE WHEN date_trunc('month', tx_date) = date_trunc('month', $3::date) THEN $3::date ELSE tx_date END
+    `UPDATE transactions SET paid=TRUE, tx_date=$3
      WHERE id=$1 AND user_id=$2 AND NOT paid`, [req.params.id, req.user.id, today()]);
   r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'server_error' });
 });

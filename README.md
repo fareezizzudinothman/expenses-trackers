@@ -29,7 +29,7 @@ database/
 - Dashboard: totals, 6-month chart, spending by category, recent transactions
 - Income/expense transactions, multi-currency (rates from frankfurter.app, manual override)
 - Categories (icon, colour) and monthly budgets with progress
-- Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid
+- Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid, early settlement, and which month's salary paid for each
 - Profile: change password, upload a photo or choose an avatar
 - BM / English switch and light/dark + 5 accent colours (top bar)
 - PWA: installable on smartphone ("Add to Home Screen")

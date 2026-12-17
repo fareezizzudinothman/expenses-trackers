@@ -10,6 +10,7 @@ export default function Fixed() {
   const [list, setList] = useState(null);
   const [cats, setCats] = useState([]);
   const [edit, setEdit] = useState(null);
+  const [settle, setSettle] = useState(null);
   const [err, setErr] = useState('');
   const load = () => api('/recurring').then(setList);
   useEffect(() => { load(); api('/categories').then(setCats); }, []);
@@ -27,15 +28,23 @@ export default function Fixed() {
       setEdit(null); load();
     } catch (x) { setErr(x.message); }
   }
+  async function doSettle(e) {
+    e.preventDefault(); setErr('');
+    try { await api(`/recurring/${settle.item.id}/settle`, { method: 'POST', body: { amount: settle.amount } }); setSettle(null); load(); }
+    catch (x) { setErr(x.message); }
+  }
+  const left = (r) => r.total_payments - r.paid_count;
+  const done = (r) => r.total_payments && left(r) <= 0;
   async function act(fn) { try { await fn(); load(); } catch (x) { alert(t(x.message)); } }
   const toggle = (r) => act(() => api(`/recurring/${r.id}/active`, { method: 'PUT', body: { active: !r.active } }));
   const del = (r) => confirm(t('deleteFixed')) && act(() => api(`/recurring/${r.id}`, { method: 'DELETE' }));
 
   if (!list) return null;
   const groups = [
-    ['fixedIncome', list.filter((r) => r.type === 'income')],
+    ['fixedIncome', list.filter((r) => r.type === 'income' && !done(r))],
     ['fixedExpense', list.filter((r) => r.type === 'expense' && !r.total_payments)],
-    ['installments', list.filter((r) => r.type === 'expense' && r.total_payments)]];
+    ['installments', list.filter((r) => r.type === 'expense' && r.total_payments && !done(r))],
+    ['completed', list.filter(done)]];
 
   return (
     <>
@@ -54,11 +63,23 @@ export default function Fixed() {
                 {r.total_payments && <Installment p={r} showName={false} />}
                 <div className="row">
                   <button className="btn sm" onClick={() => open(r)}>{t('edit')}</button>
-                  {!(r.total_payments && r.paid_count >= r.total_payments) && <button className="btn sm" onClick={() => toggle(r)}>{t(r.active ? 'pause' : 'resume')}</button>}
+                  {r.total_payments && !done(r) && <button className="btn sm primary" onClick={() => { setErr(''); setSettle({ item: r, amount: (left(r) * r.amount).toFixed(2) }); }}>{t('settleNow')}</button>}
+                  {!done(r) && <button className="btn sm" onClick={() => toggle(r)}>{t(r.active ? 'pause' : 'resume')}</button>}
                   <button className="btn sm danger" onClick={() => del(r)}>{t('delete')}</button></div>
               </div>))}
           </section>))}
       </div>
+      {settle && (
+        <Modal onClose={() => setSettle(null)} title={`${t('settleNow')}: ${settle.item.name}`}>
+          <form onSubmit={doSettle}>
+            <p>{t('remaining')}: {left(settle.item)} × {fmt(settle.item.amount, settle.item.currency.trim())} = <b>{fmt(left(settle.item) * settle.item.amount, settle.item.currency.trim())}</b></p>
+            <label>{t('settleAmount')} ({settle.item.currency.trim()})<input name="settle" type="number" step="0.01" min="0.01" value={settle.amount} onChange={(e) => setSettle({ ...settle, amount: e.target.value })} required /></label>
+            <p className="muted small">{t('settleHint')}</p>
+            {err && <p className="error">{t(err)}</p>}
+            <div className="row"><button className="btn primary">{t('settleConfirm')}</button>
+              <button type="button" className="btn" onClick={() => setSettle(null)}>{t('cancel')}</button></div>
+          </form>
+        </Modal>)}
       {edit && (
         <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>
           <form onSubmit={save}>

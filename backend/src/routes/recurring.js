@@ -27,7 +27,8 @@ async function clean(userId, b) {
 router.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT r.*, r.amount::float AS amount, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
-       r.paid_before + (SELECT COUNT(*) FROM transactions t WHERE t.recurring_id=r.id AND t.paid)::int AS paid_count
+       r.paid_before + (SELECT COALESCE(SUM(t.covers),0) FROM transactions t WHERE t.recurring_id=r.id AND t.paid)::int AS paid_count,
+       (SELECT MAX(t.tx_date) FROM transactions t WHERE t.recurring_id=r.id AND t.paid) AS last_paid
      FROM recurring r JOIN categories c ON c.id=r.category_id WHERE r.user_id=$1 ORDER BY r.active DESC, r.due_day, r.name`, [req.user.id]);
   res.json(rows);
 });
@@ -56,7 +57,7 @@ router.put('/:id', handle(async (req) => {
     await client.query('BEGIN');
     const own = await client.query('SELECT 1 FROM recurring WHERE id=$1 AND user_id=$2 FOR UPDATE', [id, req.user.id]);
     if (!own.rowCount) throw bad('server_error', 404);
-    const made = (await client.query('SELECT COUNT(*)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
+    const made = (await client.query('SELECT COALESCE(SUM(covers),0)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
     if (c.total && c.before + made > c.total) throw bad('bad_installment');
     await client.query(
       `UPDATE recurring SET category_id=$2,name=$3,type=$4,amount=$5,currency=$6,payment_method=$7,due_day=$8,total_payments=$9,paid_before=$10 WHERE id=$1`,
@@ -65,6 +66,35 @@ router.put('/:id', handle(async (req) => {
       `UPDATE transactions SET category_id=$3,note=$4,type=$5,amount=$6,currency=$7,payment_method=$8,tx_date=$9,rate_to_base=$10,amount_base=$11
        WHERE recurring_id=$1 AND recurring_month=$2 AND NOT paid`,
       [id, now, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, dueDate(now, c.due), rate, toBase(c.amount, rate)]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+  return { ok: true };
+}));
+
+// Pays off everything that is left in one transaction. It replaces entries that were not paid yet.
+// last_month goes back to before those entries, so deleting the settlement brings them back.
+router.post('/:id/settle', handle(async (req) => {
+  const id = Number(req.params.id) || 0;
+  const amount = Number(req.body.amount);
+  if (!(amount > 0)) throw bad('server_error');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const r = (await client.query(
+      `SELECT r.*, u.base_currency FROM recurring r JOIN users u ON u.id=r.user_id
+       WHERE r.id=$1 AND r.user_id=$2 AND r.total_payments IS NOT NULL FOR UPDATE OF r`, [id, req.user.id])).rows[0];
+    if (!r) throw bad('server_error', 404);
+    const removed = await client.query('DELETE FROM transactions WHERE recurring_id=$1 AND NOT paid RETURNING recurring_month', [id]);
+    const done = (await client.query('SELECT COALESCE(SUM(covers),0)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
+    const left = r.total_payments - r.paid_before - done;
+    if (left < 1) throw bad('already_settled', 409);
+    const rate = await rateFor(r.currency, r.base_currency, today()).catch(() => { throw bad('rate_unavailable', 502); });
+    await client.query(
+      `INSERT INTO transactions(user_id,type,category_id,amount,currency,rate_to_base,amount_base,tx_date,note,payment_method,paid,recurring_id,covers)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,TRUE,$11,$12)`,
+      [r.user_id, r.type, r.category_id, amount, r.currency, rate, toBase(amount, rate), today(), r.name, r.payment_method, id, left]);
+    const oldest = removed.rows.map((x) => x.recurring_month).filter(Boolean).sort()[0];
+    if (oldest) await client.query('UPDATE recurring SET last_month=$2 WHERE id=$1', [id, addMonth(oldest, -1)]);
     await client.query('COMMIT');
   } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
   return { ok: true };

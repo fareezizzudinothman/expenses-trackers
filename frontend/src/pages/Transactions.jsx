@@ -6,7 +6,7 @@ import Modal from '../Modal';
 import { CURRENCIES, PAYMENTS, monthNow, today } from '../currencies';
 
 export default function Transactions() {
-  const { t, user, fmt } = useApp();
+  const { t, user, fmt, lang } = useApp();
   const [rows, setRows] = useState([]);
   const [cats, setCats] = useState([]);
   const [f, setF] = useState({ month: monthNow(), type: '', category_id: '', q: '' });
@@ -38,6 +38,17 @@ export default function Transactions() {
     rate: Number(r.rate_to_base) === 1 ? '' : Number(r.rate_to_base) } : blank()); };
   const sum = (ty) => rows.filter((r) => r.paid && r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
   const typeCats = edit ? cats.filter((c) => c.type === edit.type) : [];
+  const monthName = (d) => new Date(d.slice(0, 7) + '-01T00:00').toLocaleDateString(lang === 'ms' ? 'ms-MY' : 'en-MY', { month: 'long' });
+  // "For January · Paid with February salary", so late payments show which money was used.
+  const remark = (r) => {
+    if (!r.recurring_id) return '';
+    const parts = [];
+    if (r.total_payments && r.recurring_month) parts.push(`${r.payment_no} / ${r.total_payments}`);
+    if (!r.recurring_month) parts.push(r.covers > 1 ? t('settledMonths').replace('{n}', r.covers) : t('settledLast'));
+    if (r.recurring_month && r.recurring_month !== (r.paid ? r.tx_date : today()).slice(0, 7)) parts.push(t('forMonth').replace('{m}', monthName(r.recurring_month)));
+    if (r.paid && r.type === 'expense') parts.push(t('paidWith').replace('{m}', monthName(r.tx_date)));
+    return parts.join(' · ');
+  };
   const same = edit && edit.currency === user.base_currency.trim();
 
   return (
@@ -65,7 +76,7 @@ export default function Transactions() {
               <tr key={r.id}>
                 <td className="date">{r.tx_date.slice(0, 10)}</td>
                 <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span>
-                  {r.recurring_id && <div className="muted small"><span className="show-m">{r.note} </span>{r.total_payments && `${r.payment_no} / ${r.total_payments}`}</div>}
+                  {r.recurring_id && <div className="muted small"><span className="show-m">{r.note} </span>{remark(r)}</div>}
                   {!r.paid && <div className="unpaid">{t(r.type === 'income' ? 'notReceived' : 'notPaid')}</div>}</td>
                 <td className="hide-m">{r.note}</td><td className="hide-m">{t(r.payment_method)}</td>
                 <td className={'num ' + (r.type === 'income' ? 'pos' : 'neg')}>
@@ -102,7 +113,7 @@ export default function Transactions() {
                 {PAYMENTS.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label>
             </div>
             <label>{t('note')}<input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
-            {edit.id && (edit.recurring_id || !edit.paid) && <label className="check"><input type="checkbox" checked={edit.paid} onChange={(e) => setEdit({ ...edit, paid: e.target.checked })} />
+            {edit.id && (edit.recurring_id || !edit.paid) && <label className="check"><input type="checkbox" checked={edit.paid} onChange={(e) => setEdit({ ...edit, paid: e.target.checked, ...(e.target.checked && { tx_date: today() }) })} />
               {t(edit.type === 'income' ? 'received' : 'paid')}</label>}
             {err && <div className="error">{t(err)}</div>}
             <div className="row"><button className="btn primary">{t('save')}</button>
