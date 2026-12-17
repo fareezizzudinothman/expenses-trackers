@@ -1,0 +1,35 @@
+const router = require('express').Router();
+const pool = require('../db');
+
+router.get('/', async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : new Date().toISOString().slice(0, 7);
+  const start = month + '-01';
+  const uid = req.user.id;
+
+  const totals = await pool.query(
+    `SELECT type, COALESCE(SUM(amount_base),0)::float AS total FROM transactions
+     WHERE user_id=$1 AND tx_date >= $2::date AND tx_date < $2::date + interval '1 month' GROUP BY type`, [uid, start]);
+  const sum = (ty) => totals.rows.find((r) => r.type === ty)?.total || 0;
+
+  const byCat = await pool.query(
+    `SELECT c.name, c.icon, c.color, SUM(t.amount_base)::float AS total
+     FROM transactions t JOIN categories c ON c.id=t.category_id
+     WHERE t.user_id=$1 AND t.type='expense' AND t.tx_date >= $2::date AND t.tx_date < $2::date + interval '1 month'
+     GROUP BY c.id ORDER BY total DESC`, [uid, start]);
+
+  const series = await pool.query(
+    `SELECT to_char(m, 'YYYY-MM') AS month,
+       COALESCE(SUM(t.amount_base) FILTER (WHERE t.type='income'),0)::float AS income,
+       COALESCE(SUM(t.amount_base) FILTER (WHERE t.type='expense'),0)::float AS expense
+     FROM generate_series($2::date - interval '5 months', $2::date, interval '1 month') m
+     LEFT JOIN transactions t ON t.user_id=$1 AND date_trunc('month', t.tx_date) = m
+     GROUP BY m ORDER BY m`, [uid, start]);
+
+  const recent = await pool.query(
+    `SELECT t.*, c.name AS category_name, c.icon AS category_icon FROM transactions t
+     JOIN categories c ON c.id=t.category_id WHERE t.user_id=$1 ORDER BY t.tx_date DESC, t.id DESC LIMIT 6`, [uid]);
+
+  res.json({ month, income: sum('income'), expense: sum('expense'), by_category: byCat.rows, series: series.rows, recent: recent.rows });
+});
+
+module.exports = router;
