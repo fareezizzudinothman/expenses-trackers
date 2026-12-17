@@ -5,9 +5,8 @@ import { Swatches } from '../App';
 import { CURRENCIES } from '../currencies';
 
 export default function Settings() {
-  const { t, user, setUser, logout } = useApp();
+  const { t, user, setUser } = useApp();
   const [msg, setMsg] = useState('');
-  const [pw, setPw] = useState({ current: '', next: '' });
   const [backups, setBackups] = useState([]);
   const [busy, setBusy] = useState(false);
   const file = useRef();
@@ -16,11 +15,6 @@ export default function Settings() {
   useEffect(() => { loadBackups(); }, []);
 
   async function setCurrency(c) { setUser(await api('/auth/me', { method: 'PUT', body: { base_currency: c } })); flash(t('saved')); }
-  async function changePw(e) {
-    e.preventDefault();
-    try { await api('/auth/password', { method: 'PUT', body: pw }); setPw({ current: '', next: '' }); flash(t('saved')); }
-    catch (x) { flash(t(x.message)); }
-  }
   async function backup() {
     setBusy(true);
     try { await api('/backup', { method: 'POST' }); loadBackups(); flash(t('saved')); } catch (x) { flash(t(x.message)); } finally { setBusy(false); }
@@ -39,17 +33,10 @@ export default function Settings() {
     <>
       <div className="page-head"><h1>{t('settings')}</h1>{msg && <span className="chip">{msg}</span>}</div>
       <div className="grid g2e">
-        <div className="card mobile-only"><h3>{t('account')}: {user.username}</h3>
-          <p className="muted">{t('accent')}</p><Swatches />
-          <button className="btn" style={{ marginTop: 16 }} onClick={logout}>🚪 {t('logout')}</button></div>
+        <div className="card mobile-only"><h3>{t('accent')}</h3><Swatches /></div>
         <div className="card"><h3>{t('baseCurrency')}</h3>
           <select value={user.base_currency.trim()} onChange={(e) => setCurrency(e.target.value)}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
-        <div className="card"><h3>{t('changePassword')}</h3>
-          <form onSubmit={changePw}>
-            <label>{t('current')}<input type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required /></label>
-            <label>{t('newPassword')}<input type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required /></label>
-            <button className="btn primary">{t('save')}</button></form></div>
         <div className="card"><h3>{t('data')} (CSV)</h3>
           <p className="muted">{t('importHint')}</p>
           <div className="row">

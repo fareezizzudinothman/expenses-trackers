@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, NavLink } from 'react-router-dom';
+import { Routes, Route, Navigate, NavLink, Link } from 'react-router-dom';
 import { useApp } from './store';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
@@ -6,6 +6,8 @@ import Transactions from './pages/Transactions';
 import Categories from './pages/Categories';
 import Budgets from './pages/Budgets';
 import Settings from './pages/Settings';
+import Profile from './pages/Profile';
+import Avatar from './Avatar';
 
 const ACCENTS = ['blue', 'green', 'purple', 'orange', 'red'];
 const NAV = [
@@ -57,7 +59,7 @@ export default function App() {
         <header className="topbar">
           <div className="brand mobile-only">💰 {t('app')}</div>
           <div className="spacer" />
-          <span className="who">👤 {user.username}</span>
+          <Link to="/profile" className="who" aria-label={t('profile')}><Avatar user={user} /><span>{user.username}</span></Link>
           <TopControls />
         </header>
         <main className="content">
@@ -67,6 +69,7 @@ export default function App() {
             <Route path="/categories" element={<Categories />} />
             <Route path="/budgets" element={<Budgets />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
