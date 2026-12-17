@@ -33,7 +33,8 @@ export default function Transactions() {
     if (!confirm(t('confirmDelete'))) return;
     await api(`/transactions/${r.id}`, { method: 'DELETE' }); load();
   }
-  const open = (r) => { setErr(''); setEdit(r ? { ...r, tx_date: r.tx_date.slice(0, 10), rate: '' } : blank()); };
+  const open = (r) => { setErr(''); setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
+    rate: Number(r.rate_to_base) === 1 ? '' : Number(r.rate_to_base) } : blank()); };
   const sum = (ty) => rows.filter((r) => r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
   const typeCats = edit ? cats.filter((c) => c.type === edit.type) : [];
   const same = edit && edit.currency === user.base_currency.trim();
@@ -55,20 +56,20 @@ export default function Transactions() {
           <span className="pos">+{fmt(sum('income'))}</span><span className="neg">−{fmt(sum('expense'))}</span>
         </div>
       </div>
-      <div className="card" style={{ overflowX: 'auto' }}>
+      <div className="card tx-card">
         {rows.length === 0 ? <p className="muted">{t('none')}</p> : (
           <table>
             <thead><tr><th>{t('date')}</th><th>{t('category')}</th><th className="hide-m">{t('note')}</th><th className="hide-m">{t('payment')}</th><th className="num">{t('amount')}</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
-                <td>{r.tx_date.slice(0, 10)}</td>
+                <td className="date">{r.tx_date.slice(0, 10)}</td>
                 <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span></td>
                 <td className="hide-m">{r.note}</td><td className="hide-m">{t(r.payment_method)}</td>
                 <td className={'num ' + (r.type === 'income' ? 'pos' : 'neg')}>
                   {r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}
                   {r.currency.trim() !== user.base_currency.trim() && <div className="muted" style={{ fontSize: '.75rem' }}>≈ {fmt(r.amount_base)}</div>}
                 </td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                <td className="num acts">
                   <button className="btn sm" onClick={() => open(r)}>✏️</button>{' '}
                   <button className="btn sm danger" onClick={() => del(r)}>🗑️</button></td>
               </tr>))}</tbody>
@@ -84,7 +85,7 @@ export default function Transactions() {
             </div>
             <div className="row">
               <label style={{ flex: 2 }}>{t('amount')}<input type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} required /></label>
-              <label style={{ flex: 1 }}>{t('currency')}<select value={edit.currency} onChange={(e) => setEdit({ ...edit, currency: e.target.value })}>
+              <label style={{ flex: 1 }}>{t('currency')}<select value={edit.currency} onChange={(e) => setEdit({ ...edit, currency: e.target.value, rate: '' })}>
                 {[...new Set([edit.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
             </div>
             {!same && <label>{t('rate')} ({edit.currency} → {user.base_currency.trim()})
@@ -92,7 +93,7 @@ export default function Transactions() {
             <label>{t('category')}<select value={edit.category_id} onChange={(e) => setEdit({ ...edit, category_id: e.target.value })} required>
               <option value="" />{typeCats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select></label>
             <div className="row">
-              <label style={{ flex: 1 }}>{t('date')}<input type="date" value={edit.tx_date} onChange={(e) => setEdit({ ...edit, tx_date: e.target.value })} required /></label>
+              <label style={{ flex: 1 }}>{t('date')}<input type="date" value={edit.tx_date} onChange={(e) => setEdit({ ...edit, tx_date: e.target.value, rate: '' })} required /></label>
               <label style={{ flex: 1 }}>{t('payment')}<select value={edit.payment_method} onChange={(e) => setEdit({ ...edit, payment_method: e.target.value })}>
                 {PAYMENTS.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label>
             </div>

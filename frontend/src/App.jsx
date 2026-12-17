@@ -13,8 +13,19 @@ const NAV = [
   ['/budgets', 'budgets', '🎯'], ['/categories', 'categories', '🏷️'], ['/settings', 'settings', '⚙️'],
 ];
 
+export function Swatches() {
+  const { t, accent, pref } = useApp();
+  return (
+    <div className="swatches" title={t('accent')}>
+      {ACCENTS.map((a) => (
+        <button key={a} className={`sw sw-${a} ${accent === a ? 'on' : ''}`} onClick={() => pref({ theme_accent: a })} aria-label={a} />
+      ))}
+    </div>
+  );
+}
+
 export function TopControls() {
-  const { t, lang, mode, accent, pref } = useApp();
+  const { t, lang, mode, pref } = useApp();
   return (
     <div className="controls">
       <div className="seg" title={t('language')}>
@@ -24,11 +35,7 @@ export function TopControls() {
       <button className="icon-btn" title={t('theme')} onClick={() => pref({ theme_mode: mode === 'dark' ? 'light' : 'dark' })}>
         {mode === 'dark' ? '☀️' : '🌙'}
       </button>
-      <div className="swatches" title={t('accent')}>
-        {ACCENTS.map((a) => (
-          <button key={a} className={`sw sw-${a} ${accent === a ? 'on' : ''}`} onClick={() => pref({ theme_accent: a })} aria-label={a} />
-        ))}
-      </div>
+      <Swatches />
     </div>
   );
 }

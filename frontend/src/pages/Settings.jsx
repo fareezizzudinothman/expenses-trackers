@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, download } from '../api';
 import { useApp } from '../store';
+import { Swatches } from '../App';
 import { CURRENCIES } from '../currencies';
 
 export default function Settings() {
-  const { t, user, setUser } = useApp();
+  const { t, user, setUser, logout } = useApp();
   const [msg, setMsg] = useState('');
   const [pw, setPw] = useState({ current: '', next: '' });
   const [backups, setBackups] = useState([]);
@@ -38,6 +39,9 @@ export default function Settings() {
     <>
       <div className="page-head"><h1>{t('settings')}</h1>{msg && <span className="chip">{msg}</span>}</div>
       <div className="grid g2e">
+        <div className="card mobile-only"><h3>{t('account')}: {user.username}</h3>
+          <p className="muted">{t('accent')}</p><Swatches />
+          <button className="btn" style={{ marginTop: 16 }} onClick={logout}>🚪 {t('logout')}</button></div>
         <div className="card"><h3>{t('baseCurrency')}</h3>
           <select value={user.base_currency.trim()} onChange={(e) => setCurrency(e.target.value)}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
