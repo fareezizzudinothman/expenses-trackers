@@ -1,0 +1,91 @@
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
+const express = require('express');
+const pool = require('./db');
+const { seedCategories } = require('./seed');
+
+const SECRET = process.env.JWT_SECRET;
+if (!SECRET) throw new Error('JWT_SECRET is required');
+
+const publicUser = (u) => ({
+  id: u.id, username: u.username, is_admin: u.is_admin,
+  base_currency: u.base_currency, language: u.language,
+  theme_mode: u.theme_mode, theme_accent: u.theme_accent,
+});
+
+function requireAuth(req, res, next) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : req.query.token;
+  try {
+    req.user = jwt.verify(token, SECRET);
+    next();
+  } catch {
+    res.status(401).json({ error: 'unauthorized' });
+  }
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'forbidden' });
+  next();
+}
+
+const sign = (u) => jwt.sign({ id: u.id, is_admin: u.is_admin }, SECRET, { expiresIn: '30d' });
+
+const router = express.Router();
+
+router.post('/register', async (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!/^[a-z0-9_.-]{3,30}$/.test(username)) return res.status(400).json({ error: 'invalid_username' });
+  if (password.length < 6) return res.status(400).json({ error: 'weak_password' });
+  const exists = await pool.query('SELECT 1 FROM users WHERE username=$1', [username]);
+  if (exists.rowCount) return res.status(409).json({ error: 'username_taken' });
+  const first = (await pool.query('SELECT COUNT(*)::int AS n FROM users')).rows[0].n === 0;
+  const hash = await bcrypt.hash(password, 10);
+  const { rows } = await pool.query(
+    'INSERT INTO users(username,password_hash,is_admin) VALUES($1,$2,$3) RETURNING *',
+    [username, hash, first]);
+  await seedCategories(rows[0].id);
+  res.json({ token: sign(rows[0]), user: publicUser(rows[0]) });
+});
+
+router.post('/login', async (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const { rows } = await pool.query('SELECT * FROM users WHERE username=$1', [username]);
+  const u = rows[0];
+  if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.password_hash)))
+    return res.status(401).json({ error: 'invalid_credentials' });
+  res.json({ token: sign(u), user: publicUser(u) });
+});
+
+router.get('/me', requireAuth, async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM users WHERE id=$1', [req.user.id]);
+  if (!rows[0]) return res.status(401).json({ error: 'unauthorized' });
+  res.json(publicUser(rows[0]));
+});
+
+router.put('/me', requireAuth, async (req, res) => {
+  const { language, theme_mode, theme_accent, base_currency } = req.body;
+  const { rows } = await pool.query(
+    `UPDATE users SET
+       language = COALESCE($2, language), theme_mode = COALESCE($3, theme_mode),
+       theme_accent = COALESCE($4, theme_accent), base_currency = COALESCE($5, base_currency)
+     WHERE id=$1 RETURNING *`,
+    [req.user.id,
+     ['en', 'ms'].includes(language) ? language : null,
+     ['light', 'dark'].includes(theme_mode) ? theme_mode : null,
+     ['blue', 'green', 'purple', 'orange', 'red'].includes(theme_accent) ? theme_accent : null,
+     /^[A-Za-z]{3}$/.test(base_currency || '') ? base_currency.toUpperCase() : null]);
+  res.json(publicUser(rows[0]));
+});
+
+router.put('/password', requireAuth, async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM users WHERE id=$1', [req.user.id]);
+  if (!(await bcrypt.compare(String(req.body.current || ''), rows[0].password_hash)))
+    return res.status(400).json({ error: 'invalid_credentials' });
+  if (String(req.body.next || '').length < 6) return res.status(400).json({ error: 'weak_password' });
+  await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [req.user.id, await bcrypt.hash(req.body.next, 10)]);
+  res.json({ ok: true });
+});
+
+module.exports = { router, requireAuth, requireAdmin };
