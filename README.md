@@ -24,11 +24,20 @@ database/
 2. `docker compose up -d --build`
 3. Open http://localhost:1001
 
-## Roadmap (MVP)
-1. Auth (username + password) and dashboard
-2. Income / expense CRUD (multi-currency)
-3. Categories and budgets
-4. Backup (pg_dump for server migration) and data import/export (CSV)
+## Features
+- Username + password login/register (first user is admin)
+- Dashboard: totals, 6-month chart, spending by category, recent transactions
+- Income/expense transactions, multi-currency (rates from frankfurter.app, manual override)
+- Categories (icon, colour) and monthly budgets with progress
+- BM / English switch and light/dark + 5 accent colours (top bar)
+- PWA: installable on smartphone ("Add to Home Screen")
+- Backup (admin): pg_dump into `database/migration/` for server migration
+- CSV import / export of transactions (Settings)
+
+## Migrate to another server
+1. Settings > Backup > Create backup, download the `.sql` (or copy from `database/migration/`).
+2. On the new server: clone repo, create `.env` and `database/connection/db.env`, `docker compose up -d --build`.
+3. `./scripts/restore.sh database/migration/<file>.sql`
 
 ## Git workflow
 `main` is stable. Every feature gets its own branch (`feature/<name>`), commits, and a skill in `.claude/skills/<name>/`.
