@@ -105,8 +105,7 @@ td.num,th.num{text-align:right}
   .bn small{font-size:.65rem}
   .bn.active{color:var(--accent);background:var(--accent-soft)}
   .hide-m{display:none}
-  .tx-card{padding:10px 12px}.tx-card th,.tx-card td{padding:9px 4px;font-size:.86rem}.tx-card .date{font-size:.76rem}
-  .tx-card .chip{font-size:.78rem;padding:2px 8px}.tx-card .acts .btn{display:block;margin:3px 0 3px auto}
+  .tx-card{padding:6px 16px}.tx-card .date{font-size:.8rem;color:var(--muted)}
 }
 
 /* Dashboard. Chart colours are fixed (validated for colour-blind safety), not tied to the accent. */
@@ -158,3 +157,20 @@ a.btn{text-decoration:none;display:inline-block}
 .emoji-grid button{font-size:1.5rem;aspect-ratio:1;border:2px solid transparent;border-radius:12px;background:var(--bg);cursor:pointer;padding:0}
 .emoji-grid button.on{border-color:var(--accent);background:var(--accent-soft)}
 @media(max-width:860px){.emoji-grid{grid-template-columns:repeat(6,1fr)}}
+
+.unpaid{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:6px;font-size:.76rem;font-weight:600;background:#fef3c7;color:#854d0e}
+[data-theme=dark] .unpaid{background:#453209;color:#fcd34d}
+.fixed-item{padding:14px 0;border-bottom:1px solid var(--border);display:grid;gap:10px}.fixed-item:last-child{border-bottom:0;padding-bottom:0}
+.is-paused>:first-child{opacity:.55}
+.row.nowrap{flex-wrap:nowrap}.row.nowrap>.grow{flex:1}.row.nowrap>label{min-width:0;justify-content:flex-end;align-self:stretch}.num-r{text-align:right;white-space:nowrap}
+label.check{flex-direction:row;align-items:center;gap:9px;color:var(--text)}label.check input{width:18px;height:18px}
+.show-m{display:none}
+.list-item .btn{flex:none}
+@media(max-width:860px){
+  .show-m{display:inline}
+  .tx-card thead{display:none}.tx-card table,.tx-card tbody{display:block}
+  .tx-card tr{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
+  .tx-card tr:last-child{border-bottom:0}.tx-card td{border:0;padding:0}.tx-card td.hide-m{display:none}
+  .tx-card .date{grid-area:2/1}
+  .pending{flex-wrap:wrap}.pending .grow{flex:1 0 calc(100% - 48px)}.pending>b{flex:1;margin-left:48px}
+}

@@ -7,7 +7,7 @@ router.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT b.id, b.category_id, b.amount::float AS amount, c.name, c.icon, c.color,
        COALESCE((SELECT SUM(t.amount_base) FROM transactions t WHERE t.user_id=b.user_id AND t.category_id=b.category_id
-         AND t.type='expense' AND t.tx_date >= $2::date AND t.tx_date < $2::date + interval '1 month'),0)::float AS spent
+         AND t.paid AND t.type='expense' AND t.tx_date >= $2::date AND t.tx_date < $2::date + interval '1 month'),0)::float AS spent
      FROM budgets b JOIN categories c ON c.id=b.category_id WHERE b.user_id=$1 ORDER BY c.name`, [req.user.id, month + '-01']);
   res.json(rows);
 });

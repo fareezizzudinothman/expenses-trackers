@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const getRate = require('../rates');
+const { today } = require('../recurring');
 
 const PAY = ['cash', 'card', 'transfer', 'ewallet'];
 
@@ -21,8 +22,9 @@ async function build(userId, b) {
     b.tx_date, String(b.note || '').slice(0, 500), PAY.includes(b.payment_method) ? b.payment_method : 'cash'];
 }
 
-const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color
-  FROM transactions t JOIN categories c ON c.id=t.category_id`;
+const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
+    r.total_payments, r.paid_before + (SELECT COUNT(*) FROM transactions x WHERE x.recurring_id=r.id AND x.recurring_month<=t.recurring_month)::int AS payment_no
+  FROM transactions t JOIN categories c ON c.id=t.category_id LEFT JOIN recurring r ON r.id=t.recurring_id`;
 
 router.get('/', async (req, res) => {
   const { month, type, category_id, q } = req.query;
@@ -49,10 +51,19 @@ router.put('/:id', async (req, res) => {
   try {
     const v = await build(req.user.id, req.body);
     const r = await pool.query(
-      `UPDATE transactions SET type=$3,category_id=$4,amount=$5,currency=$6,rate_to_base=$7,amount_base=$8,tx_date=$9,note=$10,payment_method=$11
-       WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id, ...v]);
+      `UPDATE transactions SET type=$3,category_id=$4,amount=$5,currency=$6,rate_to_base=$7,amount_base=$8,tx_date=$9,note=$10,payment_method=$11,paid=COALESCE($12,paid)
+       WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id, ...v, typeof req.body.paid === 'boolean' ? req.body.paid : null]);
     r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'server_error' });
   } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
+});
+
+// Marks a fixed item as paid. The date becomes today, unless that would move it to another month.
+router.put('/:id/pay', async (req, res) => {
+  const r = await pool.query(
+    `UPDATE transactions SET paid=TRUE,
+       tx_date = CASE WHEN date_trunc('month', tx_date) = date_trunc('month', $3::date) THEN $3::date ELSE tx_date END
+     WHERE id=$1 AND user_id=$2 AND NOT paid`, [req.params.id, req.user.id, today()]);
+  r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'server_error' });
 });
 
 router.delete('/:id', async (req, res) => {

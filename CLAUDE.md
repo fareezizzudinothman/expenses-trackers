@@ -16,4 +16,5 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 - Multi-currency: each transaction stores its own currency.
 - Auth: username + password only (no Google, no email).
 - Backup button = pg_dump into `database/migration/` (for server migration). Import/export of data (CSV) is a separate feature.
+- Transactions have a `paid` flag. Unpaid ones must never count in totals or budgets.
 - Do not put sensitive data in this file.

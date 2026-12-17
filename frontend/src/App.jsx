@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
 import Categories from './pages/Categories';
 import Budgets from './pages/Budgets';
+import Fixed from './pages/Fixed';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import Avatar from './Avatar';
@@ -12,7 +13,7 @@ import Avatar from './Avatar';
 const ACCENTS = ['blue', 'green', 'purple', 'orange', 'red'];
 const NAV = [
   ['/', 'dashboard', '📊'], ['/transactions', 'transactions', '💸'],
-  ['/budgets', 'budgets', '🎯'], ['/categories', 'categories', '🏷️'], ['/settings', 'settings', '⚙️'],
+  ['/fixed', 'fixed', '📅'], ['/budgets', 'budgets', '🎯'], ['/categories', 'categories', '🏷️'], ['/settings', 'settings', '⚙️'],
 ];
 
 export function Swatches() {
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/transactions" element={<Transactions />} />
             <Route path="/categories" element={<Categories />} />
+            <Route path="/fixed" element={<Fixed />} />
             <Route path="/budgets" element={<Budgets />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/profile" element={<Profile />} />
