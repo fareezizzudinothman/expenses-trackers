@@ -4,6 +4,7 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 
 ## Ports
 - nginx: 1001 (host and container)
+- backend api: 2001 (container)
 - postgres: 5432 in container, 8001 on host
 
 ## Rules
