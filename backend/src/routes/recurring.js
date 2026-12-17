@@ -1,0 +1,97 @@
+const router = require('express').Router();
+const pool = require('../db');
+const { generateOne, today, addMonth, dueDate, rateFor, toBase } = require('../recurring');
+
+const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+const handle = (fn) => async (req, res) => {
+  try { res.json(await fn(req)); } catch (e) {
+    if (!e.status) throw e;
+    res.status(e.status).json({ error: e.message });
+  }
+};
+
+async function clean(userId, b) {
+  const name = String(b.name || '').trim().slice(0, 80);
+  const amount = Number(b.amount), due = Number(b.due_day);
+  const currency = String(b.currency || '').toUpperCase();
+  if (!name || !(amount > 0) || !/^[A-Z]{3}$/.test(currency) || !Number.isInteger(due) || due < 1 || due > 31) throw bad('server_error');
+  const cat = (await pool.query('SELECT type FROM categories WHERE id=$1 AND user_id=$2', [Number(b.category_id) || 0, userId])).rows[0];
+  if (!cat) throw bad('server_error');
+  const total = b.total_payments ? Number(b.total_payments) : null;
+  const before = total ? Number(b.paid_before) || 0 : 0;
+  if (total !== null && !(Number.isInteger(total) && Number.isInteger(before) && total >= 1 && total <= 600 && before >= 0 && before < total)) throw bad('bad_installment');
+  return { name, amount, currency, due, category_id: Number(b.category_id), type: cat.type, total, before,
+    pay: ['cash', 'card', 'transfer', 'ewallet'].includes(b.payment_method) ? b.payment_method : 'transfer' };
+}
+
+router.get('/', async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT r.*, r.amount::float AS amount, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
+       r.paid_before + (SELECT COUNT(*) FROM transactions t WHERE t.recurring_id=r.id AND t.paid)::int AS paid_count
+     FROM recurring r JOIN categories c ON c.id=r.category_id WHERE r.user_id=$1 ORDER BY r.active DESC, r.due_day, r.name`, [req.user.id]);
+  res.json(rows);
+});
+
+router.post('/', handle(async (req) => {
+  const c = await clean(req.user.id, req.body);
+  const now = today().slice(0, 7);
+  const last = req.body.start === 'next' ? now : addMonth(now, -1);
+  const { rows } = await pool.query(
+    `INSERT INTO recurring(user_id,category_id,name,type,amount,currency,payment_method,due_day,total_payments,paid_before,last_month)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [req.user.id, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, c.due, c.total, c.before, last]);
+  await generateOne(rows[0].id).catch((e) => console.error('fixed item', rows[0].id, e.message)); // the timer retries
+  return rows[0];
+}));
+
+// A new amount applies to this month's unpaid entry and later months. Paid and older entries keep theirs.
+router.put('/:id', handle(async (req) => {
+  const c = await clean(req.user.id, req.body);
+  const id = Number(req.params.id) || 0;
+  const now = today().slice(0, 7);
+  const base = (await pool.query('SELECT base_currency FROM users WHERE id=$1', [req.user.id])).rows[0].base_currency;
+  const rate = await rateFor(c.currency, base, dueDate(now, c.due)).catch(() => { throw bad('rate_unavailable', 502); });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const own = await client.query('SELECT 1 FROM recurring WHERE id=$1 AND user_id=$2 FOR UPDATE', [id, req.user.id]);
+    if (!own.rowCount) throw bad('server_error', 404);
+    const made = (await client.query('SELECT COUNT(*)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
+    if (c.total && c.before + made > c.total) throw bad('bad_installment');
+    await client.query(
+      `UPDATE recurring SET category_id=$2,name=$3,type=$4,amount=$5,currency=$6,payment_method=$7,due_day=$8,total_payments=$9,paid_before=$10 WHERE id=$1`,
+      [id, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, c.due, c.total, c.before]);
+    await client.query(
+      `UPDATE transactions SET category_id=$3,note=$4,type=$5,amount=$6,currency=$7,payment_method=$8,tx_date=$9,rate_to_base=$10,amount_base=$11
+       WHERE recurring_id=$1 AND recurring_month=$2 AND NOT paid`,
+      [id, now, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, dueDate(now, c.due), rate, toBase(c.amount, rate)]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+  return { ok: true };
+}));
+
+// Resuming starts from the current month; months that passed while paused are not filled in.
+router.put('/:id/active', handle(async (req) => {
+  const active = req.body.active === true;
+  const r = await pool.query(
+    `UPDATE recurring SET active=$3, last_month = CASE WHEN $3 AND NOT active THEN GREATEST(last_month, $4) ELSE last_month END
+     WHERE id=$1 AND user_id=$2`, [Number(req.params.id) || 0, req.user.id, active, addMonth(today().slice(0, 7), -1)]);
+  if (!r.rowCount) throw bad('server_error', 404);
+  if (active) await generateOne(Number(req.params.id)).catch((e) => console.error('fixed item', e.message));
+  return { ok: true };
+}));
+
+// Paid history stays in Transactions; entries that were never paid go away with the item.
+router.delete('/:id', handle(async (req) => {
+  const p = [Number(req.params.id) || 0, req.user.id];
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM transactions WHERE recurring_id=$1 AND user_id=$2 AND NOT paid', p);
+    await client.query('DELETE FROM recurring WHERE id=$1 AND user_id=$2', p);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+  return { ok: true };
+}));
+
+module.exports = router;

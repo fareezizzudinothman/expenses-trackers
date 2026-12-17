@@ -3,7 +3,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const { build } = require('./transactions');
 
-const HEAD = ['date', 'type', 'category', 'amount', 'currency', 'note', 'payment_method'];
+const HEAD = ['date', 'type', 'category', 'amount', 'currency', 'note', 'payment_method', 'paid'];
 const esc = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
 function parseCsv(text) {
@@ -23,9 +23,9 @@ function parseCsv(text) {
 
 router.get('/export', async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT t.tx_date, t.type, c.name AS category, t.amount, t.currency, t.note, t.payment_method
+    `SELECT t.tx_date, t.type, c.name AS category, t.amount, t.currency, t.note, t.payment_method, t.paid
      FROM transactions t JOIN categories c ON c.id=t.category_id WHERE t.user_id=$1 ORDER BY t.tx_date, t.id`, [req.user.id]);
-  const csv = [HEAD.join(','), ...rows.map((r) => [r.tx_date, r.type, r.category, r.amount, r.currency.trim(), r.note, r.payment_method].map(esc).join(','))].join('\n');
+  const csv = [HEAD.join(','), ...rows.map((r) => [r.tx_date, r.type, r.category, r.amount, r.currency.trim(), r.note, r.payment_method, r.paid ? 'yes' : 'no'].map(esc).join(','))].join('\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="transactions.csv"');
   res.send('﻿' + csv);
@@ -54,8 +54,8 @@ router.post('/import', async (req, res) => {
       const v = await build(req.user.id, { category_id: catIds.get(key), amount: o.amount, currency: o.currency || base,
         tx_date: o.date.slice(0, 10), note: o.note, payment_method: o.payment_method });
       await pool.query(
-        `INSERT INTO transactions(user_id,type,category_id,amount,currency,rate_to_base,amount_base,tx_date,note,payment_method)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [req.user.id, ...v]);
+        `INSERT INTO transactions(user_id,type,category_id,amount,currency,rate_to_base,amount_base,tx_date,note,payment_method,paid)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [req.user.id, ...v, (o.paid || '').toLowerCase() !== 'no']);
       imported++;
     } catch { failed.push(i + 2); }
   }

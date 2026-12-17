@@ -33,9 +33,10 @@ export default function Transactions() {
     if (!confirm(t('confirmDelete'))) return;
     await api(`/transactions/${r.id}`, { method: 'DELETE' }); load();
   }
+  async function pay(r) { await api(`/transactions/${r.id}/pay`, { method: 'PUT' }); load(); }
   const open = (r) => { setErr(''); setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
     rate: Number(r.rate_to_base) === 1 ? '' : Number(r.rate_to_base) } : blank()); };
-  const sum = (ty) => rows.filter((r) => r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
+  const sum = (ty) => rows.filter((r) => r.paid && r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
   const typeCats = edit ? cats.filter((c) => c.type === edit.type) : [];
   const same = edit && edit.currency === user.base_currency.trim();
 
@@ -63,13 +64,16 @@ export default function Transactions() {
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
                 <td className="date">{r.tx_date.slice(0, 10)}</td>
-                <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span></td>
+                <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span>
+                  {r.recurring_id && <div className="muted small"><span className="show-m">{r.note} </span>{r.total_payments && `${r.payment_no} / ${r.total_payments}`}</div>}
+                  {!r.paid && <div className="unpaid">{t(r.type === 'income' ? 'notReceived' : 'notPaid')}</div>}</td>
                 <td className="hide-m">{r.note}</td><td className="hide-m">{t(r.payment_method)}</td>
                 <td className={'num ' + (r.type === 'income' ? 'pos' : 'neg')}>
                   {r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}
                   {r.currency.trim() !== user.base_currency.trim() && <div className="muted" style={{ fontSize: '.75rem' }}>≈ {fmt(r.amount_base)}</div>}
                 </td>
                 <td className="num acts">
+                  {!r.paid && <><button className="btn sm primary" onClick={() => pay(r)}>{t(r.type === 'income' ? 'markReceived' : 'markPaid')}</button>{' '}</>}
                   <button className="btn sm" onClick={() => open(r)}>✏️</button>{' '}
                   <button className="btn sm danger" onClick={() => del(r)}>🗑️</button></td>
               </tr>))}</tbody>
@@ -98,6 +102,8 @@ export default function Transactions() {
                 {PAYMENTS.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label>
             </div>
             <label>{t('note')}<input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
+            {edit.id && (edit.recurring_id || !edit.paid) && <label className="check"><input type="checkbox" checked={edit.paid} onChange={(e) => setEdit({ ...edit, paid: e.target.checked })} />
+              {t(edit.type === 'income' ? 'received' : 'paid')}</label>}
             {err && <div className="error">{t(err)}</div>}
             <div className="row"><button className="btn primary">{t('save')}</button>
               <button type="button" className="btn" onClick={() => setEdit(null)}>{t('cancel')}</button></div>

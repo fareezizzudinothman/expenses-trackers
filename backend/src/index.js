@@ -2,6 +2,7 @@ require('express-async-errors');
 const express = require('express');
 const pool = require('./db');
 const migrate = require('./migrate');
+const { generateAll } = require('./recurring');
 const { router: authRouter, requireAuth } = require('./auth');
 
 const app = express();
@@ -18,7 +19,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
-for (const r of ['categories', 'transactions', 'dashboard', 'budgets', 'backup', 'data']) {
+for (const r of ['categories', 'transactions', 'dashboard', 'budgets', 'recurring', 'backup', 'data']) {
   try { app.use(`/api/${r}`, requireAuth, require(`./routes/${r}`)); } catch (e) {
     if (e.code !== 'MODULE_NOT_FOUND') throw e;
   }
@@ -33,5 +34,8 @@ app.use((err, _req, res, _next) => {
   for (let i = 0; i < 20; i++) {
     try { await migrate(); break; } catch (e) { console.error('migrate retry', e.message); await new Promise((r) => setTimeout(r, 2000)); }
   }
+  const tick = () => generateAll().catch((e) => console.error('fixed items', e.message));
+  await tick();
+  setInterval(tick, 10 * 60 * 1000); // picks up the 1st of the month, and any month missed while the server was off
   app.listen(2001, () => console.log('API listening on 2001'));
 })();

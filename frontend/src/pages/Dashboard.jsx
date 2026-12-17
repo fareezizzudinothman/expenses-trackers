@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { api } from '../api';
 import { useApp } from '../store';
+import Installment from '../Installment';
 import { monthNow, today } from '../currencies';
 
 const shiftMonth = (m, n) => {
@@ -69,16 +70,18 @@ export default function Dashboard() {
   const [month, setMonth] = useState(monthNow());
   const [d, setD] = useState(null);
   const [budgets, setBudgets] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [reload, setReload] = useState(0);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     let stale = false;
     setErr('');
-    Promise.all([api('/dashboard?month=' + month), api('/budgets?month=' + month)])
-      .then(([a, b]) => { if (!stale) { setD(a); setBudgets(b); } })
+    Promise.all([api('/dashboard?month=' + month), api('/budgets?month=' + month), api('/recurring')])
+      .then(([a, b, c]) => { if (!stale) { setD(a); setBudgets(b); setPlans(c.filter((x) => x.total_payments && x.paid_count < x.total_payments)); } })
       .catch((e) => { if (!stale) setErr(e.message); });
     return () => { stale = true; };
-  }, [month]);
+  }, [month, reload]);
 
   if (!d) return err ? <div className="error">{t(err)}</div> : null;
 
@@ -109,7 +112,10 @@ export default function Dashboard() {
   const paceSeries = [
     { key: 'current', name: monthName(shown, { month: 'long' }), color: 'var(--chart-expense)', line: true },
     { key: 'previous', name: monthName(prev, { month: 'long' }), color: 'var(--chart-context)', line: true }];
-  const empty = !d.recent.length;
+  const empty = !d.recent.length && !d.pending.length && !plans.length;
+  async function pay(id) {
+    try { await api(`/transactions/${id}/pay`, { method: 'PUT' }); setReload((n) => n + 1); } catch (e) { setErr(e.message); }
+  }
 
   return (
     <div className={month !== shown && !err ? 'refetching' : ''}>
@@ -140,6 +146,21 @@ export default function Dashboard() {
           <div className="card kpi"><div className="label">{t('dailyAvg')}</div>
             <div className="value">{fmt(d.expense / lastDay)}</div><div className="sub">{t('perDays').replace('{n}', lastDay)}</div></div>
         </div>
+
+        {(d.pending.length > 0 || plans.length > 0) && (
+          <div className="grid g2e dash-row">
+            <section className="card"><div className="card-head"><h3>{t('upcoming')}</h3><Link to="/fixed">{t('viewAll')}</Link></div>
+              {d.pending.length === 0 && <p className="muted">✓ {t('allPaid')}</p>}
+              {d.pending.map((r) => (
+                <div className="list-item pending" key={r.id}><span className="cat-icon">{r.category_icon}</span>
+                  <div className="grow"><b>{r.note}</b><div className="muted small">
+                    {r.tx_date < today() ? <span className="unpaid">{t('overdue')}</span> : t('due')} {new Date(r.tx_date + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</div></div>
+                  <b className={r.type === 'income' ? 'pos' : ''}>{r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}</b>
+                  <button className="btn sm" onClick={() => pay(r.id)}>{t(r.type === 'income' ? 'markReceived' : 'markPaid')}</button></div>))}</section>
+            <section className="card"><div className="card-head"><h3>{t('installments')}</h3><Link to="/fixed">{t('viewAll')}</Link></div>
+              {plans.length === 0 && <p className="muted">{t('none')}</p>}
+              {plans.map((p) => <Installment key={p.id} p={p} />)}</section>
+          </div>)}
 
         <div className="grid g2 dash-row">
           <ChartCard title={`${t('cashflow')}, ${t('last6').toLowerCase()}`} series={flow} rows={d.series} head={t('month')}
@@ -183,6 +204,7 @@ export default function Dashboard() {
 
         <div className="grid g2">
           <section className="card"><div className="card-head"><h3>{t('recent')}</h3><Link to="/transactions">{t('viewAll')}</Link></div>
+            {d.recent.length === 0 && <p className="muted">{t('none')}</p>}
             {d.recent.map((r) => (
               <div className="list-item" key={r.id}><span className="cat-icon">{r.category_icon}</span>
                 <div className="grow"><b>{r.category_name}</b><div className="muted small">{new Date(r.tx_date + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short' })}{r.note && ` · ${r.note}`}</div></div>

@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { useApp } from '../store';
+import Modal from '../Modal';
+import Installment from '../Installment';
+import { CURRENCIES, PAYMENTS } from '../currencies';
+
+export default function Fixed() {
+  const { t, user, fmt } = useApp();
+  const [list, setList] = useState(null);
+  const [cats, setCats] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const [err, setErr] = useState('');
+  const load = () => api('/recurring').then(setList);
+  useEffect(() => { load(); api('/categories').then(setCats); }, []);
+
+  const set = (patch) => setEdit({ ...edit, ...patch });
+  const open = (r) => {
+    setErr('');
+    setEdit(r ? { ...r, currency: r.currency.trim(), installment: !!r.total_payments, total_payments: r.total_payments || '' }
+      : { name: '', type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), payment_method: 'transfer', due_day: 1, installment: false, total_payments: '', paid_before: 0, start: 'this' });
+  };
+  async function save(e) {
+    e.preventDefault(); setErr('');
+    try {
+      await api(edit.id ? `/recurring/${edit.id}` : '/recurring', { method: edit.id ? 'PUT' : 'POST', body: { ...edit, total_payments: edit.installment ? edit.total_payments : null } });
+      setEdit(null); load();
+    } catch (x) { setErr(x.message); }
+  }
+  async function act(fn) { try { await fn(); load(); } catch (x) { alert(t(x.message)); } }
+  const toggle = (r) => act(() => api(`/recurring/${r.id}/active`, { method: 'PUT', body: { active: !r.active } }));
+  const del = (r) => confirm(t('deleteFixed')) && act(() => api(`/recurring/${r.id}`, { method: 'DELETE' }));
+
+  if (!list) return null;
+  const groups = [
+    ['fixedIncome', list.filter((r) => r.type === 'income')],
+    ['fixedExpense', list.filter((r) => r.type === 'expense' && !r.total_payments)],
+    ['installments', list.filter((r) => r.type === 'expense' && r.total_payments)]];
+
+  return (
+    <>
+      <div className="page-head"><h1>{t('fixedTitle')}</h1><div className="spacer" />
+        <button className="btn primary" onClick={() => open()}>+ {t('add')}</button></div>
+      <p className="muted">{t('fixedHint')}</p>
+      <div className="grid g2e">
+        {groups.map(([title, items]) => (
+          <section className="card" key={title}><h3>{t(title)}</h3>
+            {items.length === 0 && <p className="muted">{t('none')}</p>}
+            {items.map((r) => (
+              <div className={'fixed-item ' + (r.active ? '' : 'is-paused')} key={r.id}>
+                <div className="row nowrap"><span className="cat-icon">{r.category_icon}</span>
+                  <div className="grow"><b>{r.name}</b><div className="muted small">{t('dueOn')} {r.due_day}{!r.active && ` · ${t('paused')}`}</div></div>
+                  <div className="num-r"><b>{fmt(r.amount, r.currency.trim())}</b><div className="muted small">{t('perMonth')}</div></div></div>
+                {r.total_payments && <Installment p={r} showName={false} />}
+                <div className="row">
+                  <button className="btn sm" onClick={() => open(r)}>{t('edit')}</button>
+                  {!(r.total_payments && r.paid_count >= r.total_payments) && <button className="btn sm" onClick={() => toggle(r)}>{t(r.active ? 'pause' : 'resume')}</button>}
+                  <button className="btn sm danger" onClick={() => del(r)}>{t('delete')}</button></div>
+              </div>))}
+          </section>))}
+      </div>
+      {edit && (
+        <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>
+          <form onSubmit={save}>
+            <div className="seg" style={{ marginBottom: 12 }}>{['expense', 'income'].map((ty) => (
+              <button type="button" key={ty} className={edit.type === ty ? 'on' : ''} style={{ flex: 1 }} onClick={() => set({ type: ty, category_id: '' })}>{t(ty)}</button>))}</div>
+            <label>{t('name')}<input name="name" placeholder={t('nameExample')} maxLength={80} value={edit.name} onChange={(e) => set({ name: e.target.value })} required /></label>
+            <div className="row nowrap">
+              <label style={{ flex: 2 }}>{t('amount')} ({t('perMonth')})<input name="amount" type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => set({ amount: e.target.value })} required /></label>
+              <label style={{ flex: 1 }}>{t('currency')}<select value={edit.currency} onChange={(e) => set({ currency: e.target.value })}>
+                {[...new Set([edit.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label></div>
+            <label>{t('category')}<select name="category" value={edit.category_id} onChange={(e) => set({ category_id: e.target.value })} required>
+              <option value="" />{cats.filter((c) => c.type === edit.type).map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select></label>
+            <div className="row nowrap">
+              <label style={{ flex: 1 }}>{t('dueDay')}<input name="due" type="number" min="1" max="31" value={edit.due_day} onChange={(e) => set({ due_day: e.target.value })} required /></label>
+              <label style={{ flex: 1 }}>{t('payment')}<select value={edit.payment_method} onChange={(e) => set({ payment_method: e.target.value })}>
+                {PAYMENTS.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label></div>
+            <label>{t('kind')}<select name="kind" value={edit.installment ? 'i' : 'n'} onChange={(e) => set({ installment: e.target.value === 'i' })}>
+              <option value="n">{t('noEnd')}</option><option value="i">{t('isInstallment')}</option></select></label>
+            {edit.installment && <div className="row nowrap">
+              <label style={{ flex: 1 }}>{t('alreadyPaid')}<input name="before" type="number" min="0" max="599" value={edit.paid_before} onChange={(e) => set({ paid_before: e.target.value })} required /></label>
+              <label style={{ flex: 1 }}>{t('howMany')}<input name="total" type="number" min="1" max="600" value={edit.total_payments} onChange={(e) => set({ total_payments: e.target.value })} required /></label></div>}
+            {edit.id ? <p className="muted small">{t('editHint')}</p>
+              : <label>{t('start')}<select name="start" value={edit.start} onChange={(e) => set({ start: e.target.value })}>
+                <option value="this">{t('startThis')}</option><option value="next">{t('startNext')}</option></select></label>}
+            {err && <p className="error">{t(err)}</p>}
+            <div className="row"><button className="btn primary">{t('save')}</button>
+              <button type="button" className="btn" onClick={() => setEdit(null)}>{t('cancel')}</button></div>
+          </form>
+        </Modal>)}
+    </>
+  );
+}
