@@ -47,6 +47,10 @@ export const dict = {
     notPaid: 'Not paid yet', notReceived: 'Not received yet', markPaid: 'Mark paid', markReceived: 'Mark received', paid: 'Paid', received: 'Received',
     upcoming: 'Upcoming this month', overdue: 'Overdue', due: 'Due', allPaid: 'Nothing left to pay', nameExample: 'e.g. Salary, Insurance, ShopeePay',
     bad_installment: 'Check the months: already paid must be less than the total, and the total cannot be below what is already recorded.',
+    settleNow: 'Settle now', settleConfirm: 'Record as paid', remaining: 'Remaining', settleAmount: 'Amount you are paying',
+    settleHint: 'Change the amount if you got a discount. It is recorded as one expense today, replaces entries not paid yet, and the instalment is completed.',
+    completed: 'Completed', already_settled: 'This instalment is already fully paid', settledMonths: 'Settled early, {n} months', settledLast: 'Settled, last month',
+    forMonth: 'For {m}', paidWith: 'Paid with {m} salary',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -96,5 +100,9 @@ export const dict = {
     notPaid: 'Belum dibayar', notReceived: 'Belum diterima', markPaid: 'Tanda dibayar', markReceived: 'Tanda diterima', paid: 'Dibayar', received: 'Diterima',
     upcoming: 'Akan datang bulan ini', overdue: 'Lewat', due: 'Pada', allPaid: 'Tiada lagi yang perlu dibayar', nameExample: 'cth. Gaji, Insurans, ShopeePay',
     bad_installment: 'Semak bilangan bulan: yang sudah dibayar mesti kurang daripada jumlah, dan jumlah tidak boleh kurang daripada yang sudah direkod.',
+    settleNow: 'Selesaikan sekarang', settleConfirm: 'Rekod sebagai dibayar', remaining: 'Baki', settleAmount: 'Jumlah yang anda bayar',
+    settleHint: 'Ubah jumlah jika anda dapat diskaun. Ia direkod sebagai satu perbelanjaan hari ini, menggantikan entri yang belum dibayar, dan ansuran ini selesai.',
+    completed: 'Selesai', already_settled: 'Ansuran ini sudah selesai dibayar', settledMonths: 'Selesai awal, {n} bulan', settledLast: 'Selesai, bulan terakhir',
+    forMonth: 'Untuk {m}', paidWith: 'Dibayar guna gaji {m}',
   },
 };

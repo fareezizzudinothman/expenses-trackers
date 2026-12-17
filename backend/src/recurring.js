@@ -27,7 +27,7 @@ async function generateOne(id) {
     if (r) {
       const now = today().slice(0, 7);
       let count = r.paid_before + (await client.query(
-        'SELECT COUNT(*)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
+        'SELECT COALESCE(SUM(covers),0)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
       for (let m = addMonth(r.last_month, 1); m <= now; m = addMonth(m, 1)) {
         if (r.total_payments && count >= r.total_payments) break;
         const date = dueDate(m, r.due_day);
