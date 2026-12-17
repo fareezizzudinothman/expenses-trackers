@@ -1,5 +1,6 @@
 // DB connection pool. Credentials come from database/connection/db.env (gitignored).
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
+types.setTypeParser(1082, (v) => v); // keep DATE as 'YYYY-MM-DD' string
 
 module.exports = new Pool({
   host: process.env.POSTGRES_HOST || 'postgres',
