@@ -10,7 +10,7 @@ if (!SECRET) throw new Error('JWT_SECRET is required');
 const publicUser = (u) => ({
   id: u.id, username: u.username, is_admin: u.is_admin,
   base_currency: u.base_currency, language: u.language,
-  theme_mode: u.theme_mode, theme_accent: u.theme_accent,
+  theme_mode: u.theme_mode, theme_accent: u.theme_accent, avatar: u.avatar,
 });
 
 function requireAuth(req, res, next) {
@@ -24,12 +24,17 @@ function requireAuth(req, res, next) {
   }
 }
 
-function requireAdmin(req, res, next) {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'forbidden' });
+// Checked in the DB, not the token: a token outlives a role change or a deleted account.
+async function requireAdmin(req, res, next) {
+  const { rows } = await pool.query('SELECT is_admin FROM users WHERE id=$1', [req.user.id]);
+  if (!rows[0]?.is_admin) return res.status(403).json({ error: 'forbidden' });
   next();
 }
 
 const sign = (u) => jwt.sign({ id: u.id, is_admin: u.is_admin }, SECRET, { expiresIn: '30d' });
+
+const validAvatar = (a) => a === '' || /^emoji:[^\s<>]{1,16}$/u.test(a)
+  || (a.length <= 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(a));
 
 const router = express.Router();
 
@@ -65,24 +70,27 @@ router.get('/me', requireAuth, async (req, res) => {
 });
 
 router.put('/me', requireAuth, async (req, res) => {
-  const { language, theme_mode, theme_accent, base_currency } = req.body;
+  const { language, theme_mode, theme_accent, base_currency, avatar } = req.body;
+  if (avatar !== undefined && !(typeof avatar === 'string' && validAvatar(avatar))) return res.status(400).json({ error: 'bad_image' });
   const { rows } = await pool.query(
     `UPDATE users SET
        language = COALESCE($2, language), theme_mode = COALESCE($3, theme_mode),
-       theme_accent = COALESCE($4, theme_accent), base_currency = COALESCE($5, base_currency)
+       theme_accent = COALESCE($4, theme_accent), base_currency = COALESCE($5, base_currency),
+       avatar = COALESCE($6, avatar)
      WHERE id=$1 RETURNING *`,
     [req.user.id,
      ['en', 'ms'].includes(language) ? language : null,
      ['light', 'dark'].includes(theme_mode) ? theme_mode : null,
      ['blue', 'green', 'purple', 'orange', 'red'].includes(theme_accent) ? theme_accent : null,
-     /^[A-Za-z]{3}$/.test(base_currency || '') ? base_currency.toUpperCase() : null]);
+     /^[A-Za-z]{3}$/.test(base_currency || '') ? base_currency.toUpperCase() : null,
+     avatar ?? null]);
   res.json(publicUser(rows[0]));
 });
 
 router.put('/password', requireAuth, async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM users WHERE id=$1', [req.user.id]);
   if (!(await bcrypt.compare(String(req.body.current || ''), rows[0].password_hash)))
-    return res.status(400).json({ error: 'invalid_credentials' });
+    return res.status(400).json({ error: 'wrong_password' });
   if (String(req.body.next || '').length < 6) return res.status(400).json({ error: 'weak_password' });
   await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [req.user.id, await bcrypt.hash(req.body.next, 10)]);
   res.json({ ok: true });
