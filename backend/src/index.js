@@ -1,16 +1,36 @@
+require('express-async-errors');
 const express = require('express');
 const pool = require('./db');
+const migrate = require('./migrate');
+const { router: authRouter, requireAuth } = require('./auth');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
     res.json({ status: 'ok', db: 'up' });
-  } catch (e) {
+  } catch {
     res.status(503).json({ status: 'error', db: 'down' });
   }
 });
 
-app.listen(2001, () => console.log('API listening on 2001'));
+app.use('/api/auth', authRouter);
+for (const r of ['categories', 'transactions', 'dashboard', 'budgets', 'backup', 'data']) {
+  try { app.use(`/api/${r}`, requireAuth, require(`./routes/${r}`)); } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  }
+}
+
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: 'server_error' });
+});
+
+(async () => {
+  for (let i = 0; i < 20; i++) {
+    try { await migrate(); break; } catch (e) { console.error('migrate retry', e.message); await new Promise((r) => setTimeout(r, 2000)); }
+  }
+  app.listen(2001, () => console.log('API listening on 2001'));
+})();

@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(50) UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  base_currency CHAR(3) NOT NULL DEFAULT 'MYR',
+  language VARCHAR(5) NOT NULL DEFAULT 'en',
+  theme_mode VARCHAR(10) NOT NULL DEFAULT 'light',
+  theme_accent VARCHAR(10) NOT NULL DEFAULT 'blue',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
