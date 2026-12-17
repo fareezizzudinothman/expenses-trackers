@@ -6,6 +6,7 @@ const { router: authRouter, requireAuth } = require('./auth');
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
+app.use(express.text({ type: 'text/csv', limit: '10mb' }));
 
 app.get('/api/health', async (_req, res) => {
   try {
