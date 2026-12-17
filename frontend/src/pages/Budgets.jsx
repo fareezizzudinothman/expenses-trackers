@@ -11,7 +11,7 @@ export default function Budgets() {
   const [cats, setCats] = useState([]);
   const [edit, setEdit] = useState(null);
   const load = () => api('/budgets?month=' + month).then(setRows);
-  useEffect(load, [month]);
+  useEffect(() => { load(); }, [month]);
   useEffect(() => { api('/categories').then((c) => setCats(c.filter((x) => x.type === 'expense'))); }, []);
 
   async function save(e) {

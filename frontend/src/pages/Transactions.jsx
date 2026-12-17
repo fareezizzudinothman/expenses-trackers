@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../store';
 import Modal from '../Modal';
@@ -9,7 +10,8 @@ export default function Transactions() {
   const [rows, setRows] = useState([]);
   const [cats, setCats] = useState([]);
   const [f, setF] = useState({ month: monthNow(), type: '', category_id: '', q: '' });
-  const [edit, setEdit] = useState(null);
+  const { state } = useLocation();
+  const [edit, setEdit] = useState(() => (state?.add ? blank() : null));
   const [err, setErr] = useState('');
 
   const load = () => {
@@ -19,7 +21,7 @@ export default function Transactions() {
   useEffect(() => { api('/categories').then(setCats); }, []);
   useEffect(load, [f]);
 
-  const blank = () => ({ type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash' });
+  function blank() { return { type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash' }; }
   async function save(e) {
     e.preventDefault(); setErr('');
     try {
