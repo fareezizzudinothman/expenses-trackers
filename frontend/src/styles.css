@@ -24,6 +24,7 @@ a{color:var(--accent)}
 h1,h2,h3{margin:0 0 .6rem}
 .center{display:grid;place-items:center;height:100vh}
 .center-text{text-align:center}.muted{color:var(--muted)}.error{color:var(--red);font-size:.9rem}
+p{overflow-wrap:anywhere}
 .spacer{flex:1}
 
 .layout{display:flex;min-height:100vh}
@@ -97,12 +98,15 @@ td.num,th.num{text-align:right}
   .topbar{padding:10px 14px}
   .content{padding:14px 14px 90px}
   .g3,.g2,.g2e{grid-template-columns:1fr}
-  .swatches{display:none}
+  .topbar .swatches,.auth-top .swatches{display:none}
+  .card .sw{width:34px;height:34px}.card .swatches{gap:12px}
   .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:10}
   .bn{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;text-decoration:none;color:var(--muted);font-size:1.2rem;padding:4px 0;border-radius:10px}
   .bn small{font-size:.65rem}
   .bn.active{color:var(--accent);background:var(--accent-soft)}
   .hide-m{display:none}
+  .tx-card{padding:10px 12px}.tx-card th,.tx-card td{padding:9px 4px;font-size:.86rem}.tx-card .date{font-size:.76rem}
+  .tx-card .chip{font-size:.78rem;padding:2px 8px}.tx-card .acts .btn{display:block;margin:3px 0 3px auto}
 }
 
 /* Dashboard. Chart colours are fixed (validated for colour-blind safety), not tied to the accent. */
@@ -145,3 +149,4 @@ a.btn{text-decoration:none;display:inline-block}
   .kpis{gap:10px}.kpi{padding:14px}.kpi.hero{grid-column:1/-1}.kpi .value{font-size:1.15rem}.kpi:last-child{grid-column:1/-1}
   .plot{height:230px}.month-nav{flex:1}.month-nav input{flex:1;width:auto}
 }
+.tx-card{overflow-x:auto}.date,.acts,.tx-card .num{white-space:nowrap}

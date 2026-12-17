@@ -24,17 +24,23 @@ router.post('/', async (req, res) => {
       [req.user.id, c.name, c.type, c.icon, c.color]);
     res.json(rows[0]);
   } catch (e) {
-    if (e.code === '23505') return res.status(409).json({ error: 'username_taken' });
+    if (e.code === '23505') return res.status(409).json({ error: 'category_exists' });
     throw e;
   }
 });
 
 router.put('/:id', async (req, res) => {
   const c = clean(req.body);
-  const { rows } = await pool.query(
-    'UPDATE categories SET name=$3,type=$4,icon=$5,color=$6 WHERE id=$1 AND user_id=$2 RETURNING *',
-    [req.params.id, req.user.id, c.name, c.type, c.icon, c.color]);
-  rows[0] ? res.json(rows[0]) : res.status(404).json({ error: 'server_error' });
+  if (!c.name) return res.status(400).json({ error: 'server_error' });
+  try {
+    const { rows } = await pool.query(
+      'UPDATE categories SET name=$3,type=$4,icon=$5,color=$6 WHERE id=$1 AND user_id=$2 RETURNING *',
+      [req.params.id, req.user.id, c.name, c.type, c.icon, c.color]);
+    rows[0] ? res.json(rows[0]) : res.status(404).json({ error: 'server_error' });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'category_exists' });
+    throw e;
+  }
 });
 
 router.delete('/:id', async (req, res) => {
