@@ -1,0 +1,64 @@
+const router = require('express').Router();
+const pool = require('../db');
+const getRate = require('../rates');
+
+const PAY = ['cash', 'card', 'transfer', 'ewallet'];
+
+async function build(userId, b) {
+  const amount = Number(b.amount);
+  const currency = String(b.currency || '').toUpperCase();
+  if (!(amount > 0) || !/^[A-Z]{3}$/.test(currency) || !/^\d{4}-\d{2}-\d{2}$/.test(b.tx_date || ''))
+    throw Object.assign(new Error('server_error'), { status: 400 });
+  const cat = await pool.query('SELECT type FROM categories WHERE id=$1 AND user_id=$2', [b.category_id, userId]);
+  if (!cat.rowCount) throw Object.assign(new Error('server_error'), { status: 400 });
+  const base = (await pool.query('SELECT base_currency FROM users WHERE id=$1', [userId])).rows[0].base_currency.trim();
+  let rate = Number(b.rate);
+  if (!(rate > 0)) {
+    try { rate = await getRate(currency, base, b.tx_date); }
+    catch { throw Object.assign(new Error('rate_unavailable'), { status: 502 }); }
+  }
+  return [cat.rows[0].type, b.category_id, amount, currency, rate, Math.round(amount * rate * 100) / 100,
+    b.tx_date, String(b.note || '').slice(0, 500), PAY.includes(b.payment_method) ? b.payment_method : 'cash'];
+}
+
+const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color
+  FROM transactions t JOIN categories c ON c.id=t.category_id`;
+
+router.get('/', async (req, res) => {
+  const { month, type, category_id, q } = req.query;
+  const p = [req.user.id]; let w = 'WHERE t.user_id=$1';
+  if (/^\d{4}-\d{2}$/.test(month || '')) { p.push(month + '-01'); w += ` AND t.tx_date >= $${p.length}::date AND t.tx_date < $${p.length}::date + interval '1 month'`; }
+  if (['income', 'expense'].includes(type)) { p.push(type); w += ` AND t.type=$${p.length}`; }
+  if (category_id) { p.push(category_id); w += ` AND t.category_id=$${p.length}`; }
+  if (q) { p.push(`%${q}%`); w += ` AND t.note ILIKE $${p.length}`; }
+  const { rows } = await pool.query(`${SELECT} ${w} ORDER BY t.tx_date DESC, t.id DESC LIMIT 1000`, p);
+  res.json(rows);
+});
+
+router.post('/', async (req, res) => {
+  try {
+    const v = await build(req.user.id, req.body);
+    const { rows } = await pool.query(
+      `INSERT INTO transactions(user_id,type,category_id,amount,currency,rate_to_base,amount_base,tx_date,note,payment_method)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [req.user.id, ...v]);
+    res.json(rows[0]);
+  } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
+});
+
+router.put('/:id', async (req, res) => {
+  try {
+    const v = await build(req.user.id, req.body);
+    const r = await pool.query(
+      `UPDATE transactions SET type=$3,category_id=$4,amount=$5,currency=$6,rate_to_base=$7,amount_base=$8,tx_date=$9,note=$10,payment_method=$11
+       WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id, ...v]);
+    r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'server_error' });
+  } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
+});
+
+router.delete('/:id', async (req, res) => {
+  await pool.query('DELETE FROM transactions WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+  res.json({ ok: true });
+});
+
+module.exports = router;
+module.exports.build = build;
