@@ -25,10 +25,10 @@ database/
 3. Open http://localhost:1001
 
 ## Roadmap (MVP)
-1. Auth (email + Google) and dashboard
+1. Auth (username + password) and dashboard
 2. Income / expense CRUD (multi-currency)
 3. Categories and budgets
-4. Backup / restore
+4. Backup (pg_dump for server migration) and data import/export (CSV)
 
 ## Git workflow
 `main` is stable. Every feature gets its own branch (`feature/<name>`), commits, and a skill in `.claude/skills/<name>/`.

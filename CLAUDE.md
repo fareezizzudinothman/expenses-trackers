@@ -13,4 +13,6 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 - UI must support BM and English (language switch at top) and theme switching (light/dark + accent colours).
 - SQL schema/queries go in `database/script/`; backup dumps go in `database/migration/`.
 - Multi-currency: each transaction stores its own currency.
+- Auth: username + password only (no Google, no email).
+- Backup button = pg_dump into `database/migration/` (for server migration). Import/export of data (CSV) is a separate feature.
 - Do not put sensitive data in this file.
