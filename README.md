@@ -30,6 +30,7 @@ database/
 - Income/expense transactions, multi-currency (rates from frankfurter.app, manual override)
 - Categories (icon, colour) and monthly budgets with progress
 - Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid, early settlement, and which month's salary paid for each
+- Scan receipts: photo fills in amount, date, shop and category; the photo stays with the transaction. Free reader (Tesseract, on your server) or AI reader (Claude, needs `ANTHROPIC_API_KEY` in `.env`), chosen in Settings
 - Profile: change password, upload a photo or choose an avatar
 - BM / English switch and light/dark + 5 accent colours (top bar)
 - PWA: an Install button on phones (needs HTTPS when opened from another device)

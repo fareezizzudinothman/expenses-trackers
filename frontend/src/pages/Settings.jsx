@@ -9,10 +9,14 @@ export default function Settings() {
   const [msg, setMsg] = useState('');
   const [backups, setBackups] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [app, setApp] = useState(null);
   const file = useRef();
   const flash = (m) => { setMsg(m); setTimeout(() => setMsg(''), 4000); };
   const loadBackups = () => user.is_admin && api('/backup').then(setBackups);
-  useEffect(() => { loadBackups(); }, []);
+  useEffect(() => { loadBackups(); api('/settings').then(setApp); }, []);
+  async function setReader(v) {
+    try { setApp(await api('/settings', { method: 'PUT', body: { receipt_reader: v } })); flash(t('saved')); } catch (x) { flash(t(x.message)); }
+  }
 
   async function setCurrency(c) { setUser(await api('/auth/me', { method: 'PUT', body: { base_currency: c } })); flash(t('saved')); }
   async function backup() {
@@ -37,6 +41,13 @@ export default function Settings() {
         <div className="card"><h3>{t('baseCurrency')}</h3>
           <select value={user.base_currency.trim()} onChange={(e) => setCurrency(e.target.value)}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+        {app && <div className="card"><h3>{t('receiptReader')}</h3>
+          {[['free', 'readerFree', 'readerFreeHint'], ['claude', 'readerAi', 'readerAiHint']].map(([v, name, hint]) => (
+            <label key={v} className={'radio ' + (v === 'claude' && !app.claude_available ? 'off' : '')}>
+              <input type="radio" name="reader" value={v} checked={app.receipt_reader === v} disabled={!user.is_admin || (v === 'claude' && !app.claude_available)} onChange={() => setReader(v)} />
+              <span><b>{t(name)}</b><br /><span className="muted small">{t(hint)}</span></span></label>))}
+          {!app.claude_available && <p className="muted small">{t('aiNoKey')}</p>}
+          {!user.is_admin && <p className="muted small">{t('adminOnly')}</p>}</div>}
         <div className="card"><h3>{t('data')} (CSV)</h3>
           <p className="muted">{t('importHint')}</p>
           <div className="row">

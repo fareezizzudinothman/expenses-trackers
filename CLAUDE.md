@@ -17,4 +17,5 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 - Auth: username + password only (no Google, no email).
 - Backup button = pg_dump into `database/migration/` (for server migration). Import/export of data (CSV) is a separate feature.
 - Transactions have a `paid` flag. Unpaid ones must never count in totals or budgets.
+- `ANTHROPIC_API_KEY` lives only in `.env` (never in the DB, code or this file).
 - Do not put sensitive data in this file.
