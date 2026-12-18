@@ -4,7 +4,7 @@ import { useApp } from '../store';
 import { TopControls } from '../App';
 
 export default function Auth() {
-  const { t, login } = useApp();
+  const { t, login, lang, mode: theme, accent } = useApp();
   const [mode, setMode] = useState('login');
   const [f, setF] = useState({ username: '', password: '', confirm: '' });
   const [err, setErr] = useState('');
@@ -16,7 +16,7 @@ export default function Auth() {
     if (mode === 'register' && f.password !== f.confirm) return setErr('mismatch');
     setBusy(true);
     try {
-      const r = await api(`/auth/${mode}`, { method: 'POST', body: { username: f.username, password: f.password } });
+      const r = await api(`/auth/${mode}`, { method: 'POST', body: { username: f.username, password: f.password, language: lang, theme_mode: theme, theme_accent: accent } });
       login(r.token, r.user);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   }

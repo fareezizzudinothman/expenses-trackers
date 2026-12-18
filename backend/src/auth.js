@@ -48,8 +48,12 @@ router.post('/register', async (req, res) => {
   const first = (await pool.query('SELECT COUNT(*)::int AS n FROM users')).rows[0].n === 0;
   const hash = await bcrypt.hash(password, 10);
   const { rows } = await pool.query(
-    'INSERT INTO users(username,password_hash,is_admin) VALUES($1,$2,$3) RETURNING *',
-    [username, hash, first]);
+    `INSERT INTO users(username,password_hash,is_admin,language,theme_mode,theme_accent) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
+    [username, hash, first,
+     // keep what was picked on the login page
+     ['en', 'ms'].includes(req.body.language) ? req.body.language : 'en',
+     ['light', 'dark'].includes(req.body.theme_mode) ? req.body.theme_mode : 'light',
+     ['blue', 'green', 'purple', 'orange', 'red'].includes(req.body.theme_accent) ? req.body.theme_accent : 'blue']);
   await seedCategories(rows[0].id);
   res.json({ token: sign(rows[0]), user: publicUser(rows[0]) });
 });
