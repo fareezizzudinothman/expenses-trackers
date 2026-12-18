@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from './api';
 import { useApp } from './store';
@@ -14,6 +14,44 @@ export default function SidePanel() {
   const [plans, setPlans] = useState([]);
   const [tick, setTick] = useState(0);
   const { pathname } = useLocation();
+  // The tab can be dragged up or down; its place is kept (as a share of the screen height) on this device.
+  const [ratio, setRatio] = useState(() => { const v = parseFloat(localStorage.sidePanelTabY); return v >= 0 && v <= 1 ? v : 0.3; });
+  const [, redraw] = useState(0);
+  const drag = useRef(null);
+  const dragged = useRef(false); // the click that follows a drag must not open the panel
+  useEffect(() => { const h = () => redraw((x) => x + 1); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h); }, []);
+  const TAB = 56;
+  const limits = () => {
+    const bar = document.querySelector('.bottomnav');
+    const bottomBar = bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight + 24 : 16; // stays above the phone's bottom bar
+    return [70, Math.max(70, window.innerHeight - TAB - bottomBar)]; // and below the top bar
+  };
+  const [minY, maxY] = limits();
+  const top = Math.round(minY + ratio * (maxY - minY));
+  function down(e) {
+    drag.current = { y: e.clientY, top, moved: false };
+    dragged.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e) {
+    const g = drag.current;
+    if (!g) return;
+    const dy = e.clientY - g.y;
+    if (!g.moved && Math.abs(dy) < 6) return; // a small wobble is still a tap
+    g.moved = true;
+    const y = Math.min(maxY, Math.max(minY, g.top + dy));
+    setRatio(maxY > minY ? (y - minY) / (maxY - minY) : 0);
+  }
+  function up() {
+    const g = drag.current; drag.current = null;
+    if (!g) return;
+    if (g.moved) { localStorage.sidePanelTabY = String(ratio); dragged.current = true; }
+  }
+  // Opening on click (not on finger lift) so a phone's follow-up click cannot land on the backdrop and close it.
+  function click() {
+    if (dragged.current) { dragged.current = false; return; }
+    setOpen(true);
+  }
   const locale = lang === 'ms' ? 'ms-MY' : 'en-MY';
   const day = (s) => new Date(s.slice(0, 10) + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
@@ -39,7 +77,8 @@ export default function SidePanel() {
 
   return (
     <>
-      <button className={'sp-tab' + (open ? ' hidden' : '')} onClick={() => setOpen(true)} aria-label={t('quickView')} aria-expanded={open}>
+      <button className={'sp-tab' + (open ? ' hidden' : '')} style={{ top }} aria-label={t('quickView')} aria-expanded={open} title={t('dragHint')}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} onClick={click}>
         <span>📋</span>{due > 0 && <b className="sp-badge">{due}</b>}
       </button>
       {open && <div className="sp-back" onClick={() => setOpen(false)} />}
