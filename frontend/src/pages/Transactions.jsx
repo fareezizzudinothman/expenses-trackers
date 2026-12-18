@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../store';
 import Modal from '../Modal';
 import { ReceiptImage, ReceiptViewer, PhotoButtons } from '../Receipt';
 import { CURRENCIES, PAYMENTS, monthNow, today } from '../currencies';
+
+const MAX_PHOTOS = 5;
 
 export default function Transactions() {
   const { t, user, fmt, lang } = useApp();
@@ -16,7 +18,10 @@ export default function Transactions() {
   const [edit, setEdit] = useState(() => (state?.add ? blank() : null));
   const [err, setErr] = useState('');
   const [scan, setScan] = useState(null); // { busy } or { note } after reading a receipt
-  const [view, setView] = useState(null);
+  const [view, setView] = useState(null); // { ids, start } of the photos being viewed
+  const auto = useRef({}); // values the scanner filled in; a later photo may improve them, but never what you typed
+  const editNow = useRef(null);
+  editNow.current = edit;
 
   const load = () => {
     const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
@@ -26,13 +31,13 @@ export default function Transactions() {
   // Arrived from the camera button: open a new transaction and read the photo.
   useEffect(() => {
     if (!state || !('photo' in state)) return;
-    setErr(''); setScan(null); setEdit(blank());
-    onPhoto(state.photo, true);
+    setErr(''); setScan(null); auto.current = {}; setEdit(blank());
+    onPhoto(state.photo, true, []);
     navigate(pathname, { replace: true, state: null }); // so a refresh does not scan again
   }, [navKey]);
   useEffect(load, [f]);
 
-  function blank() { return { type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash' }; }
+  function blank() { return { type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash', receipt_ids: [] }; }
   async function save(e) {
     e.preventDefault(); setErr('');
     try {
@@ -40,36 +45,43 @@ export default function Transactions() {
       setEdit(null); load();
     } catch (x) { setErr(x.message); }
   }
-  // Uploads the photo; for a new transaction it is also read and the empty fields are filled in.
-  async function onPhoto(image, isNew = !edit?.id) {
+  // Uploads the photo. For a new transaction all its photos (a long receipt can take several) are read
+  // together, and the form is filled in: empty fields, and fields an earlier photo filled that you have not changed.
+  async function onPhoto(image, isNew = !editNow.current?.id, ids = editNow.current?.receipt_ids || []) {
     if (!image) return setScan({ note: 'bad_image', error: true });
+    if (ids.length >= MAX_PHOTOS) return setScan({ note: 'maxPhotos', error: true });
     setScan({ busy: true });
     try {
-      const r = await api('/receipts', { method: 'POST', body: { image, scan: isNew } });
+      const r = await api('/receipts', { method: 'POST', body: { image, scan: isNew, with: ids } });
       setEdit((e) => {
-        const next = { ...e, receipt_id: r.id };
+        const next = { ...e, receipt_ids: [...(e.receipt_ids || []), r.id] };
         const f = r.fields;
         if (!isNew || !f) return next;
-        if (f.amount && !e.amount) next.amount = Number(f.amount).toFixed(2);
-        if (f.tx_date) next.tx_date = f.tx_date;
-        if (f.note && !e.note) next.note = f.note;
-        if (f.currency && f.currency !== e.currency) { next.currency = f.currency; next.rate = ''; }
-        if (f.category_id && !e.category_id) { next.type = 'expense'; next.category_id = String(f.category_id); }
+        const a = auto.current;
+        const mine = (k, untouched) => e[k] === '' || e[k] === untouched || e[k] === a[k]; // not typed by you
+        const put = (k, v) => { next[k] = v; a[k] = v; };
+        if (f.amount && mine('amount')) put('amount', Number(f.amount).toFixed(2));
+        if (f.tx_date && mine('tx_date', today())) { put('tx_date', f.tx_date); next.rate = ''; }
+        if (f.note && mine('note')) put('note', f.note);
+        if (f.currency && mine('currency', user.base_currency.trim())) { put('currency', f.currency); next.rate = ''; }
+        if (f.category_id && mine('category_id')) { next.type = 'expense'; put('category_id', String(f.category_id)); }
         return next;
       });
       const found = r.fields && (r.fields.amount || r.fields.tx_date || r.fields.note);
       setScan(!isNew ? null : {
         note: r.scan_failed ? 'scanFailed' : r.not_receipt ? 'notReceipt' : found ? 'scanned' : 'scanNothing',
         reader: r.reader, fallback: r.fallback, error: r.scan_failed || r.not_receipt || !found,
+        warn: found && r.total_guessed && 'totalGuessed',
       });
     } catch (x) { setScan({ note: x.message, error: true }); }
   }
+  const dropPhoto = (id) => setEdit((e) => ({ ...e, receipt_ids: e.receipt_ids.filter((x) => x !== id) }));
   async function del(r) {
     if (!confirm(t('confirmDelete'))) return;
     await api(`/transactions/${r.id}`, { method: 'DELETE' }); load();
   }
   async function pay(r) { await api(`/transactions/${r.id}/pay`, { method: 'PUT' }); load(); }
-  const open = (r) => { setErr(''); setScan(null); setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
+  const open = (r) => { setErr(''); setScan(null); auto.current = {}; setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
     rate: Number(r.rate_to_base) === 1 ? '' : Number(r.rate_to_base) } : blank()); };
   const sum = (ty) => rows.filter((r) => r.paid && r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
   const typeCats = edit ? cats.filter((c) => c.type === edit.type) : [];
@@ -111,7 +123,7 @@ export default function Transactions() {
               <tr key={r.id}>
                 <td className="date">{r.tx_date.slice(0, 10)}</td>
                 <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span>
-                  {r.receipt_id && <button className="receipt-btn" aria-label={t('receipt')} onClick={() => setView(r.receipt_id)}>🧾</button>}
+                  {r.receipt_ids?.length > 0 && <button className="receipt-btn" aria-label={t('receipt')} onClick={() => setView({ ids: r.receipt_ids, start: 0 })}>🧾{r.receipt_ids.length > 1 && <sub>{r.receipt_ids.length}</sub>}</button>}
                   {r.recurring_id ? <div className="muted small"><span className="show-m">{r.note} </span>{remark(r)}</div>
                     : r.note && <div className="muted small show-m">{r.note}</div>}
                   {!r.paid && <div className="unpaid">{t(r.type === 'income' ? 'notReceived' : 'notPaid')}</div>}</td>
@@ -131,16 +143,24 @@ export default function Transactions() {
         <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>
           <form onSubmit={save}>
             <div className="receipt-box">
-              {edit.receipt_id && <ReceiptImage id={edit.receipt_id} className="receipt-thumb" onClick={() => setView(edit.receipt_id)} />}
+              {edit.receipt_ids.length > 0 && <div className="receipt-strip">
+                {edit.receipt_ids.map((id, i) => (
+                  <div key={id} className="receipt-page">
+                    <ReceiptImage id={id} className="receipt-thumb" onClick={() => setView({ ids: edit.receipt_ids, start: i })} />
+                    {!scan?.busy && <button type="button" className="receipt-x" aria-label={t('removeReceipt')} onClick={() => dropPhoto(id)}>✕</button>}
+                    {edit.receipt_ids.length > 1 && <span className="receipt-no">{i + 1}</span>}
+                  </div>))}
+              </div>}
               <div className="grow">
-                <div className="small muted">{t(edit.receipt_id ? 'receipt' : edit.id ? 'attachReceipt' : 'scanReceipt')}</div>
-                {scan?.busy ? <div className="scanning">⏳ {t(edit.id ? 'uploading' : 'reading')}</div> : <PhotoButtons onPhoto={onPhoto} />}
-                {edit.receipt_id && !scan?.busy && <button type="button" className="link-btn small" onClick={() => setEdit({ ...edit, receipt_id: null })}>{t('removeReceipt')}</button>}
+                <div className="small muted">{t(edit.receipt_ids.length ? (edit.receipt_ids.length < MAX_PHOTOS ? 'addMorePhotos' : 'maxPhotos') : edit.id ? 'attachReceipt' : 'scanReceipt')}</div>
+                {scan?.busy ? <div className="scanning">⏳ {t(edit.id ? 'uploading' : 'reading')}</div>
+                  : edit.receipt_ids.length < MAX_PHOTOS && <PhotoButtons onPhoto={(img) => onPhoto(img)} />}
               </div>
             </div>
             {scan?.note && <p className={'small ' + (scan.error ? 'error' : 'pos')} role="status">{t(scan.note)}
               {scan.reader && <span className="muted"> · {t(scan.reader === 'claude' ? 'readerAi' : 'readerFree')}</span>}
-              {scan.fallback && <span className="muted"> ({t('fallback_' + scan.fallback)})</span>}</p>}
+              {scan.fallback && <span className="muted"> ({t('fallback_' + scan.fallback)})</span>}
+              {scan.warn && <span className="warn"><br />⚠️ {t(scan.warn)}</span>}</p>}
             <div className="seg" style={{ marginBottom: 12 }}>
               {['expense', 'income'].map((ty) => (
                 <button type="button" key={ty} className={edit.type === ty ? 'on' : ''} style={{ flex: 1 }}
@@ -168,7 +188,7 @@ export default function Transactions() {
               <button type="button" className="btn" onClick={() => setEdit(null)}>{t('cancel')}</button></div>
           </form>
         </Modal>)}
-      {view && <ReceiptViewer id={view} onClose={() => setView(null)} />}
+      {view && <ReceiptViewer ids={view.ids} start={view.start} onClose={() => setView(null)} />}
     </>
   );
 }

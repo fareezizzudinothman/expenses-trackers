@@ -7,7 +7,7 @@ const KEYWORDS = [
   ['Bills', /\btnb\b|tenaga nasional|syabas|air selangor|indah water|unifi|\bmaxis\b|celcom|\bdigi\b|u mobile|astro/i],
   ['Entertainment', /\bgsc\b|\btgv\b|\bmbo\b|cinema|pawagam|netflix|spotify|bowling|karaoke/i],
   ['Shopping', /mr\.? ?diy|uniqlo|ikea|shopee|lazada|h&m|padini|decathlon|eco ?shop|daiso|popular|\bmph\b|watch|fashion/i],
-  ['Food', /restoran|restaurant|kedai makan|kopitiam|mamak|caf[eé]|coffee|kopi|bakery|\bkfc\b|mcdonald|\bmcd\b|pizza|nasi|burger|starbucks|tealive|\bzus\b|secret recipe|sushi|marrybrown|speedmart|lotus|aeon|mydin|giant|grocer|econsave|7-?eleven|family ?mart|pasar|makan|food/i],
+  ['Food', /restoran|restaurant|kedai makan|kopitiam|mamak|caf[eé]|coffee|kopi|bakery|\bkfc\b|mcdonald|\bmcd\b|pizza|nasi|burger|starbucks|tealive|\bzus\b|secret recipe|sushi|marrybrown|speedmart|lotus|aeon|mydin|giant|grocer|econsave|7-?eleven|family ?mart|pasar|makan|food|kitchen|bistro|grill|noodle|cuisine|thai|dim sum|steamboat|bbq/i],
 ];
 
 module.exports = async function suggestCategory(userId, merchant, text) {
