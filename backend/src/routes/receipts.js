@@ -1,0 +1,25 @@
+const router = require('express').Router();
+const pool = require('../db');
+const { scan } = require('../receipts');
+
+// Accepts the JPEG the browser made (already shrunk). Saved unattached until a transaction is saved with it.
+router.post('/', async (req, res) => {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/.exec(String(req.body.image || ''));
+  const buffer = m && Buffer.from(m[1], 'base64');
+  if (!buffer || buffer.length > 4 * 1024 * 1024 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return res.status(400).json({ error: 'bad_image' });
+  const { rows } = await pool.query('INSERT INTO receipts(user_id, data) VALUES($1,$2) RETURNING id', [req.user.id, buffer]);
+  let result = {};
+  if (req.body.scan) {
+    try { result = await scan(req.user.id, buffer); }
+    catch (e) { console.error('receipt scan:', e.message); result = { scan_failed: true }; }
+  }
+  res.json({ id: rows[0].id, ...result });
+});
+
+router.get('/:id', async (req, res) => {
+  const { rows } = await pool.query('SELECT mime, data FROM receipts WHERE id=$1 AND user_id=$2', [Number(req.params.id) || 0, req.user.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'server_error' });
+  res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, max-age=86400' }).send(rows[0].data);
+});
+
+module.exports = router;

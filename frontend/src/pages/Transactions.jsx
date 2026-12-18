@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../store';
 import Modal from '../Modal';
+import { ReceiptImage, ReceiptViewer, PhotoButtons } from '../Receipt';
 import { CURRENCIES, PAYMENTS, monthNow, today } from '../currencies';
 
 export default function Transactions() {
@@ -13,6 +14,8 @@ export default function Transactions() {
   const { state } = useLocation();
   const [edit, setEdit] = useState(() => (state?.add ? blank() : null));
   const [err, setErr] = useState('');
+  const [scan, setScan] = useState(null); // { busy } or { note } after reading a receipt
+  const [view, setView] = useState(null);
 
   const load = () => {
     const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
@@ -29,12 +32,37 @@ export default function Transactions() {
       setEdit(null); load();
     } catch (x) { setErr(x.message); }
   }
+  // Uploads the photo; for a new transaction it is also read and the empty fields are filled in.
+  async function onPhoto(image) {
+    if (!image) return setScan({ note: 'bad_image', error: true });
+    const isNew = !edit.id;
+    setScan({ busy: true });
+    try {
+      const r = await api('/receipts', { method: 'POST', body: { image, scan: isNew } });
+      setEdit((e) => {
+        const next = { ...e, receipt_id: r.id };
+        const f = r.fields;
+        if (!isNew || !f) return next;
+        if (f.amount && !e.amount) next.amount = Number(f.amount).toFixed(2);
+        if (f.tx_date) next.tx_date = f.tx_date;
+        if (f.note && !e.note) next.note = f.note;
+        if (f.currency && f.currency !== e.currency) { next.currency = f.currency; next.rate = ''; }
+        if (f.category_id && !e.category_id) { next.type = 'expense'; next.category_id = String(f.category_id); }
+        return next;
+      });
+      const found = r.fields && (r.fields.amount || r.fields.tx_date || r.fields.note);
+      setScan(!isNew ? null : {
+        note: r.scan_failed ? 'scanFailed' : r.not_receipt ? 'notReceipt' : found ? 'scanned' : 'scanNothing',
+        reader: r.reader, fallback: r.fallback, error: r.scan_failed || r.not_receipt || !found,
+      });
+    } catch (x) { setScan({ note: x.message, error: true }); }
+  }
   async function del(r) {
     if (!confirm(t('confirmDelete'))) return;
     await api(`/transactions/${r.id}`, { method: 'DELETE' }); load();
   }
   async function pay(r) { await api(`/transactions/${r.id}/pay`, { method: 'PUT' }); load(); }
-  const open = (r) => { setErr(''); setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
+  const open = (r) => { setErr(''); setScan(null); setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
     rate: Number(r.rate_to_base) === 1 ? '' : Number(r.rate_to_base) } : blank()); };
   const sum = (ty) => rows.filter((r) => r.paid && r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
   const typeCats = edit ? cats.filter((c) => c.type === edit.type) : [];
@@ -76,6 +104,7 @@ export default function Transactions() {
               <tr key={r.id}>
                 <td className="date">{r.tx_date.slice(0, 10)}</td>
                 <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span>
+                  {r.receipt_id && <button className="receipt-btn" aria-label={t('receipt')} onClick={() => setView(r.receipt_id)}>🧾</button>}
                   {r.recurring_id && <div className="muted small"><span className="show-m">{r.note} </span>{remark(r)}</div>}
                   {!r.paid && <div className="unpaid">{t(r.type === 'income' ? 'notReceived' : 'notPaid')}</div>}</td>
                 <td className="hide-m">{r.note}</td><td className="hide-m">{t(r.payment_method)}</td>
@@ -93,6 +122,17 @@ export default function Transactions() {
       {edit && (
         <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>
           <form onSubmit={save}>
+            <div className="receipt-box">
+              {edit.receipt_id && <ReceiptImage id={edit.receipt_id} className="receipt-thumb" onClick={() => setView(edit.receipt_id)} />}
+              <div className="grow">
+                <div className="small muted">{t(edit.receipt_id ? 'receipt' : edit.id ? 'attachReceipt' : 'scanReceipt')}</div>
+                {scan?.busy ? <div className="scanning">⏳ {t(edit.id ? 'uploading' : 'reading')}</div> : <PhotoButtons onPhoto={onPhoto} />}
+                {edit.receipt_id && !scan?.busy && <button type="button" className="link-btn small" onClick={() => setEdit({ ...edit, receipt_id: null })}>{t('removeReceipt')}</button>}
+              </div>
+            </div>
+            {scan?.note && <p className={'small ' + (scan.error ? 'error' : 'pos')} role="status">{t(scan.note)}
+              {scan.reader && <span className="muted"> · {t(scan.reader === 'claude' ? 'readerAi' : 'readerFree')}</span>}
+              {scan.fallback && <span className="muted"> ({t('fallback_' + scan.fallback)})</span>}</p>}
             <div className="seg" style={{ marginBottom: 12 }}>
               {['expense', 'income'].map((ty) => (
                 <button type="button" key={ty} className={edit.type === ty ? 'on' : ''} style={{ flex: 1 }}
@@ -116,10 +156,11 @@ export default function Transactions() {
             {edit.id && (edit.recurring_id || !edit.paid) && <label className="check"><input type="checkbox" checked={edit.paid} onChange={(e) => setEdit({ ...edit, paid: e.target.checked, ...(e.target.checked && { tx_date: today() }) })} />
               {t(edit.type === 'income' ? 'received' : 'paid')}</label>}
             {err && <div className="error">{t(err)}</div>}
-            <div className="row"><button className="btn primary">{t('save')}</button>
+            <div className="row"><button className="btn primary" disabled={scan?.busy}>{t('save')}</button>
               <button type="button" className="btn" onClick={() => setEdit(null)}>{t('cancel')}</button></div>
           </form>
         </Modal>)}
+      {view && <ReceiptViewer id={view} onClose={() => setView(null)} />}
     </>
   );
 }
