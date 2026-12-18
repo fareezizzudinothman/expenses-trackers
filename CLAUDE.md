@@ -17,5 +17,13 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 - Auth: username + password only (no Google, no email).
 - Backup button = pg_dump into `database/migration/` (for server migration). Import/export of data (CSV) is a separate feature.
 - Transactions have a `paid` flag. Unpaid ones must never count in totals or budgets.
-- `ANTHROPIC_API_KEY` lives only in `.env` (never in the DB, code or this file).
 - Do not put sensitive data in this file.
+
+## Receipt scan (see `.claude/skills/receipt-scan/SKILL.md`)
+- Photos live in the `receipts` table (BYTEA, part of backups); a transaction has up to 5, ordered by `position`. The API takes and returns `receipt_ids`.
+- Two readers, chosen app-wide by an admin (`app_settings.receipt_reader`): `free` (Tesseract + sharp, `backend/src/receipts/free.js` + `parse.js`) and `claude` (`backend/src/receipts/claude.js`, official Anthropic SDK, model `claude-opus-5-5`).
+- The AI reader must always fall back to the free reader on any error, and the UI must say which reader was used.
+- `ANTHROPIC_API_KEY` lives only in `.env` (never in the DB, code, logs or this file). Never ask the user to paste it into chat.
+- The amount must come from a Total / Grand Total / Jumlah line; cash given, change, tax and rounding lines are never the total. When only a guess is possible, return `total_guessed` so the form warns.
+- A scan never overwrites what the user typed; a later photo may only improve fields an earlier scan filled.
+- After changing the readers, re-test with real receipt photos (see the skill), not only synthetic ones.
