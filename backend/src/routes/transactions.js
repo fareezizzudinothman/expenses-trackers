@@ -56,6 +56,17 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
+// Fixed expenses that belong to a month (by the month they are for, not the day they were paid), paid or not.
+router.get('/fixed-status', async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : today().slice(0, 7);
+  const { rows } = await pool.query(
+    `SELECT t.id, t.note, t.amount, t.currency, t.amount_base, t.paid, t.tx_date, c.icon AS category_icon
+     FROM transactions t JOIN categories c ON c.id=t.category_id
+     WHERE t.user_id=$1 AND t.type='expense' AND t.recurring_id IS NOT NULL AND t.recurring_month=$2
+     ORDER BY t.paid, t.tx_date, t.id`, [req.user.id, month]);
+  res.json(rows);
+});
+
 router.post('/', async (req, res) => {
   try {
     const v = await build(req.user.id, req.body);

@@ -68,6 +68,7 @@ export const dict = {
     scanReceiptShort: 'Scan', bn_dashboard: 'Home', bn_transactions: 'History', bn_fixed: 'Fixed', bn_budgets: 'Budgets', bn_categories: 'Categories', bn_settings: 'Settings',
     d_spentSaved: 'Spent vs saved', d_spent: 'Spent', d_saved: 'Saved', d_ofIncome: 'of income', d_over: 'Over income by', d_noIncome: 'No income yet',
     d_category: 'By category', d_other: 'Other', d_fixedDaily: 'Fixed vs daily', d_fixed: 'Fixed', d_daily: 'Daily',
+    fixedThisMonth: 'Fixed expenses this month', paidList: 'Paid', paidOn: 'Paid {d}', quickView: 'This month at a glance',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -138,5 +139,6 @@ export const dict = {
     scanReceiptShort: 'Imbas', bn_dashboard: 'Utama', bn_transactions: 'Rekod', bn_fixed: 'Tetap', bn_budgets: 'Bajet', bn_categories: 'Kategori', bn_settings: 'Tetapan',
     d_spentSaved: 'Belanja vs simpan', d_spent: 'Dibelanja', d_saved: 'Disimpan', d_ofIncome: 'drpd pendapatan', d_over: 'Melebihi pendapatan', d_noIncome: 'Tiada pendapatan',
     d_category: 'Ikut kategori', d_other: 'Lain-lain', d_fixedDaily: 'Tetap vs harian', d_fixed: 'Tetap', d_daily: 'Harian',
+    fixedThisMonth: 'Perbelanjaan tetap bulan ini', paidList: 'Sudah dibayar', paidOn: 'Dibayar {d}', quickView: 'Ringkasan bulan ini',
   },
 };
