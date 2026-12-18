@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../store';
 import Modal from '../Modal';
@@ -11,7 +11,8 @@ export default function Transactions() {
   const [rows, setRows] = useState([]);
   const [cats, setCats] = useState([]);
   const [f, setF] = useState({ month: monthNow(), type: '', category_id: '', q: '' });
-  const { state } = useLocation();
+  const { state, key: navKey, pathname } = useLocation();
+  const navigate = useNavigate();
   const [edit, setEdit] = useState(() => (state?.add ? blank() : null));
   const [err, setErr] = useState('');
   const [scan, setScan] = useState(null); // { busy } or { note } after reading a receipt
@@ -22,6 +23,13 @@ export default function Transactions() {
     api('/transactions?' + p).then(setRows);
   };
   useEffect(() => { api('/categories').then(setCats); }, []);
+  // Arrived from the camera button: open a new transaction and read the photo.
+  useEffect(() => {
+    if (!state || !('photo' in state)) return;
+    setErr(''); setScan(null); setEdit(blank());
+    onPhoto(state.photo, true);
+    navigate(pathname, { replace: true, state: null }); // so a refresh does not scan again
+  }, [navKey]);
   useEffect(load, [f]);
 
   function blank() { return { type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash' }; }
@@ -33,9 +41,8 @@ export default function Transactions() {
     } catch (x) { setErr(x.message); }
   }
   // Uploads the photo; for a new transaction it is also read and the empty fields are filled in.
-  async function onPhoto(image) {
+  async function onPhoto(image, isNew = !edit?.id) {
     if (!image) return setScan({ note: 'bad_image', error: true });
-    const isNew = !edit.id;
     setScan({ busy: true });
     try {
       const r = await api('/receipts', { method: 'POST', body: { image, scan: isNew } });
@@ -105,7 +112,8 @@ export default function Transactions() {
                 <td className="date">{r.tx_date.slice(0, 10)}</td>
                 <td><span className="chip" style={{ background: r.category_color + '28' }}>{r.category_icon} {r.category_name}</span>
                   {r.receipt_id && <button className="receipt-btn" aria-label={t('receipt')} onClick={() => setView(r.receipt_id)}>🧾</button>}
-                  {r.recurring_id && <div className="muted small"><span className="show-m">{r.note} </span>{remark(r)}</div>}
+                  {r.recurring_id ? <div className="muted small"><span className="show-m">{r.note} </span>{remark(r)}</div>
+                    : r.note && <div className="muted small show-m">{r.note}</div>}
                   {!r.paid && <div className="unpaid">{t(r.type === 'income' ? 'notReceived' : 'notPaid')}</div>}</td>
                 <td className="hide-m">{r.note}</td><td className="hide-m">{t(r.payment_method)}</td>
                 <td className={'num ' + (r.type === 'income' ? 'pos' : 'neg')}>

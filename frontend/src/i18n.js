@@ -63,6 +63,7 @@ export const dict = {
     receiptReader: 'Receipt reader', readerFreeHint: 'Runs on your server. Free and private, but less accurate on faded or crumpled receipts.',
     readerAiHint: 'Most accurate, and suggests the category. Each receipt is sent to Anthropic and costs a small amount on your API account.',
     aiNoKey: 'To use the AI reader, add ANTHROPIC_API_KEY to the .env file on the server and restart the app.',
+    scanReceiptShort: 'Scan', bn_dashboard: 'Home', bn_transactions: 'History', bn_fixed: 'Fixed', bn_budgets: 'Budgets', bn_categories: 'Categories', bn_settings: 'Settings',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -128,5 +129,6 @@ export const dict = {
     receiptReader: 'Pembaca resit', readerFreeHint: 'Berjalan di pelayan anda. Percuma dan peribadi, tetapi kurang tepat untuk resit pudar atau renyuk.',
     readerAiHint: 'Paling tepat, dan mencadangkan kategori. Setiap resit dihantar ke Anthropic dan dikenakan sedikit caj pada akaun API anda.',
     aiNoKey: 'Untuk guna pembaca AI, tambah ANTHROPIC_API_KEY dalam fail .env di pelayan dan mulakan semula aplikasi.',
+    scanReceiptShort: 'Imbas', bn_dashboard: 'Utama', bn_transactions: 'Rekod', bn_fixed: 'Tetap', bn_budgets: 'Bajet', bn_categories: 'Kategori', bn_settings: 'Tetapan',
   },
 };
