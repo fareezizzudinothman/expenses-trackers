@@ -51,6 +51,10 @@ export const dict = {
     settleHint: 'Change the amount if you got a discount. It is recorded as one expense today, replaces entries not paid yet, and the instalment is completed.',
     completed: 'Completed', already_settled: 'This instalment is already fully paid', settledMonths: 'Settled early, {n} months', settledLast: 'Settled, last month',
     forMonth: 'For {m}', paidWith: 'Paid with {m} salary',
+    install: 'Install', installTitle: 'Install the app on your phone',
+    iosStep1: 'In Safari, tap the Share button', iosStep2: 'Scroll down and tap Add to Home Screen',
+    androidStep1: 'Tap the browser menu', androidStep2: 'Tap Install app or Add to Home screen', stepAdd: 'Tap Add. The app icon appears on your home screen.',
+    iosSafari: 'On iPhone this only works in Safari.', needsHttps: 'If you do not see this option, the app must be opened over a secure https:// address. Ask the person who runs the server.',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -104,5 +108,9 @@ export const dict = {
     settleHint: 'Ubah jumlah jika anda dapat diskaun. Ia direkod sebagai satu perbelanjaan hari ini, menggantikan entri yang belum dibayar, dan ansuran ini selesai.',
     completed: 'Selesai', already_settled: 'Ansuran ini sudah selesai dibayar', settledMonths: 'Selesai awal, {n} bulan', settledLast: 'Selesai, bulan terakhir',
     forMonth: 'Untuk {m}', paidWith: 'Dibayar guna gaji {m}',
+    install: 'Pasang', installTitle: 'Pasang aplikasi di telefon anda',
+    iosStep1: 'Dalam Safari, tekan butang Kongsi', iosStep2: 'Tatal ke bawah dan tekan Tambah ke Skrin Utama',
+    androidStep1: 'Tekan menu pelayar', androidStep2: 'Tekan Pasang aplikasi atau Tambah ke skrin utama', stepAdd: 'Tekan Tambah. Ikon aplikasi akan muncul di skrin utama.',
+    iosSafari: 'Pada iPhone, ini hanya berfungsi dalam Safari.', needsHttps: 'Jika pilihan ini tiada, aplikasi perlu dibuka melalui alamat selamat https://. Tanya orang yang menguruskan pelayan.',
   },
 };

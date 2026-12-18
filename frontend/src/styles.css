@@ -174,3 +174,9 @@ label.check{flex-direction:row;align-items:center;gap:9px;color:var(--text)}labe
   .tx-card .date{grid-area:2/1}
   .pending{flex-wrap:wrap}.pending .grow{flex:1 0 calc(100% - 48px)}.pending>b{flex:1;margin-left:48px}
 }
+
+.install-btn{padding:6px 12px;font-size:.88rem;white-space:nowrap}
+.steps{padding-left:22px;line-height:1.7;margin:0 0 12px}
+.key{display:inline-block;border:1px solid var(--border);border-radius:6px;padding:0 7px;margin-left:4px;font-weight:700}
+@media(max-width:860px){.topbar .controls{gap:7px}.topbar .seg button{padding:6px 8px}}
+@media(max-width:420px){.brand-text{display:none}}

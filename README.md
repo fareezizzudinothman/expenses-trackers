@@ -32,7 +32,7 @@ database/
 - Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid, early settlement, and which month's salary paid for each
 - Profile: change password, upload a photo or choose an avatar
 - BM / English switch and light/dark + 5 accent colours (top bar)
-- PWA: installable on smartphone ("Add to Home Screen")
+- PWA: an Install button on phones (needs HTTPS when opened from another device)
 - Backup (admin): pg_dump into `database/migration/` for server migration
 - CSV import / export of transactions (Settings)
 

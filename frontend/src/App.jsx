@@ -9,6 +9,7 @@ import Fixed from './pages/Fixed';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import Avatar from './Avatar';
+import InstallButton from './InstallButton';
 
 const ACCENTS = ['blue', 'green', 'purple', 'orange', 'red'];
 const NAV = [
@@ -31,6 +32,7 @@ export function TopControls() {
   const { t, lang, mode, pref } = useApp();
   return (
     <div className="controls">
+      <InstallButton />
       <div className="seg" title={t('language')}>
         <button className={lang === 'en' ? 'on' : ''} onClick={() => pref({ language: 'en' })}>EN</button>
         <button className={lang === 'ms' ? 'on' : ''} onClick={() => pref({ language: 'ms' })}>BM</button>
@@ -58,7 +60,7 @@ export default function App() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <div className="brand mobile-only">💰 {t('app')}</div>
+          <div className="brand mobile-only" title={t('app')}>💰<span className="brand-text"> {t('app')}</span></div>
           <div className="spacer" />
           <Link to="/profile" className="who" aria-label={t('profile')}><Avatar user={user} /><span>{user.username}</span></Link>
           <TopControls />
