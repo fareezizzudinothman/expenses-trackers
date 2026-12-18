@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { payment } = require('../payments');
 const pool = require('../db');
 const { generateOne, today, addMonth, dueDate, rateFor, toBase } = require('../recurring');
 
@@ -21,7 +22,7 @@ async function clean(userId, b) {
   const before = total ? Number(b.paid_before) || 0 : 0;
   if (total !== null && !(Number.isInteger(total) && Number.isInteger(before) && total >= 1 && total <= 600 && before >= 0 && before < total)) throw bad('bad_installment');
   return { name, amount, currency, due, category_id: Number(b.category_id), type: cat.type, total, before,
-    pay: ['cash', 'card', 'transfer', 'ewallet'].includes(b.payment_method) ? b.payment_method : 'transfer' };
+    pay: payment(b.payment_method, 'transfer') };
 }
 
 router.get('/', async (req, res) => {

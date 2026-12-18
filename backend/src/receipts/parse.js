@@ -1,6 +1,7 @@
 // Finds the total, date and shop name in text read from a receipt (free reader).
 const MONTHS = { jan: 1, feb: 2, mar: 3, mac: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, ogo: 8, ogos: 8, sep: 9, sept: 9, oct: 10, okt: 10, nov: 11, dec: 12, dis: 12 };
-const AMOUNT = /(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)[.,](\d{2})(?![\d])/g;
+// 12.50, 1,234.50, 12,50 and "12. 50" (text recognition sometimes adds a space after the point)
+const AMOUNT = /(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(?:[.,]|\. )(\d{2})(?![\d])/g;
 const TOTAL_WORDS = /\b(grand\s*total|jumlah\s*besar|nett?\s*total|net\s*amount|amount\s*due|total\s*(amount|due|payable|sales|rm|myr)?|jumlah|to\s*pay|perlu\s*dibayar)\b/i;
 const STRONG_TOTAL = /\b(grand\s*total|jumlah\s*besar|nett?\s*total|net\s*amount|amount\s*due|total\s*(due|payable)|to\s*pay|perlu\s*dibayar)\b/i;
 const NOT_TOTAL = /sub\s*-?\s*total|total\s*(qty|quantity|items?|disc\w*|saving\w*|tax|sst|gst)|\b(tax|gst|sst|service\s*charge|change|baki|cash|tunai|tendered|rounding|pembundaran|discount|diskaun|qty)\b/i;
@@ -19,11 +20,11 @@ function findTotal(lines) {
   });
   const strong = picks.filter((p) => p.strong);
   const best = (strong.length ? strong : picks).at(-1); // the last one is usually after rounding
-  if (best) return best.value;
+  if (best) return { value: best.value, by: 'total' };
   const sub = lines.filter((l) => /sub\s*-?\s*total/i.test(l)).flatMap(amountsIn).at(-1);
-  if (sub) return sub;
+  if (sub) return { value: sub, by: 'subtotal' };
   const all = lines.filter((l) => !PAYMENT.test(l) && !/tax|sst|gst|rounding|pembundaran|disc/i.test(l)).flatMap(amountsIn).filter((n) => n > 0 && n < 100000);
-  return all.length ? Math.max(...all) : null;
+  return all.length ? { value: Math.max(...all), by: 'guess' } : { value: null, by: null };
 }
 
 function validDate(y, m, d, today) {
@@ -58,18 +59,46 @@ function findDate(text, today) {
 const SKIP = /receipt|resit|invoice|invois|tax|cukai|\btel\b|phone|fax|www\.|@|\.com|^no[.:\s]|gst|sst|reg\b|address|welcome|selamat|thank|terima kasih|^(jalan|jln|lot|lorong|taman)\b|\b\d{5}\b|total|jumlah|qty|date|tarikh|time|masa|\d+[.,]\d{2}\b/i;
 const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(/&-])(\p{L})/gu, (a, b, c) => b + c.toUpperCase()) : s);
 
-function findMerchant(lines) {
-  for (const raw of lines.slice(0, 6)) {
-    const line = raw.replace(/[|_*=~#]+/g, ' ').replace(/\s+/g, ' ').trim();
+const tidy = (s) => s.replace(/[|_*=~#"“”‘’!]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}\d(]+|[^\p{L}\d)'’]+$/gu, '');
+const key = (s) => tidy(s).toLowerCase().replace(/[^\p{L}\d]/gu, '');
+
+// The shop name is near the top. Photos often have noise there (logos, edges), so each candidate is scored:
+// a real word helps, and a line that a second reading of the same photo also found (confirm) helps most.
+function findMerchant(lines, confirm) {
+  const seen = new Set(String(confirm || '').split(/\r?\n/).map(key).filter(Boolean));
+  // The name sits above the address, phone number and items: stop at the first of those.
+  const end = lines.findIndex((l, i) => i > 0 && (/\b\d{5,6}\b|\btel\b|phone|\d+(?:[.,]|\. )\d{2}\b/i.test(l)));
+  const head = lines.slice(0, end > 0 ? Math.min(end, 10) : 10);
+  const words = (s) => new Set((tidy(s).toLowerCase().match(/\p{L}{4,}/gu) || []));
+  // The name is often printed twice (logo, then text): a line sharing words with other header lines is likely it.
+  const shared = (i) => head.filter((o, j) => j !== i && [...words(o)].some((w) => words(head[i]).has(w))).length;
+  let best = null;
+  head.forEach((raw, pos) => {
+    const line = tidy(raw);
     const letters = (line.match(/\p{L}/gu) || []).length;
-    if (line.length < 3 || line.length > 45 || letters < 3 || letters / line.length < 0.5 || SKIP.test(line)) continue;
+    if (line.length < 3 || line.length > 45 || letters < 3 || letters / line.length < 0.6 || SKIP.test(line)) return;
+    if (!/\p{L}{3,}/u.test(line)) return;
     const name = line.replace(/\((m|\d+-?\w?)\)|\b(sdn\.?\s*bhd\.?|berhad|bhd\.?)/gi, '').replace(/\s+/g, ' ').replace(/[\s,.-]+$/, '').trim();
-    if (name.length >= 3) return titleCase(name).slice(0, 60);
-  }
+    if (name.length < 3) return;
+    const score = (seen.has(key(line)) ? 0.75 : 0) + shared(pos) * 0.5 + (/\p{L}{4,}/u.test(name) ? 1 : 0) + Math.min(name.split(' ').length, 4) * 0.2 - pos * 0.15;
+    if (!best || score > best.score) best = { name, score };
+  });
+  return best ? titleCase(best.name).slice(0, 60) : null;
+}
+
+// Only when the receipt says so; otherwise the form keeps your own currency.
+function findCurrency(text) {
+  if (/\bRM\s?\d|\bMYR\b|ringgit/i.test(text)) return 'MYR';
+  if (/S\$|\bSGD\b|singapore/i.test(text)) return 'SGD';
+  if (/US\$|\bUSD\b/.test(text)) return 'USD';
+  if (/\bTHB\b|฿|thailand/i.test(text)) return 'THB';
+  if (/\bIDR\b|\bRp\.?\s?\d|indonesia/i.test(text)) return 'IDR';
   return null;
 }
 
-module.exports = function parseReceipt(text, today) {
+// confirm: text from a second reading of the same photos, used to tell the shop name from noise.
+module.exports = function parseReceipt(text, today, confirm) {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  return { merchant: findMerchant(lines), date: findDate(text, today), total: findTotal(lines), currency: null, category: null };
+  const total = findTotal(lines);
+  return { merchant: findMerchant(lines, confirm), date: findDate(text, today), total: total.value, totalBy: total.by, currency: findCurrency(text), category: null };
 };

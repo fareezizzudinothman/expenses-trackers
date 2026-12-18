@@ -3,7 +3,8 @@ const pool = require('../db');
 const getRate = require('../rates');
 const { today } = require('../recurring');
 
-const PAY = ['cash', 'card', 'transfer', 'ewallet'];
+const { payment } = require('../payments');
+const MAX_PHOTOS = 5;
 
 async function build(userId, b) {
   const amount = Number(b.amount);
@@ -19,23 +20,22 @@ async function build(userId, b) {
     catch { throw Object.assign(new Error('rate_unavailable'), { status: 502 }); }
   }
   return [cat.rows[0].type, b.category_id, amount, currency, rate, Math.round(amount * rate * 100) / 100,
-    b.tx_date, String(b.note || '').slice(0, 500), PAY.includes(b.payment_method) ? b.payment_method : 'cash'];
+    b.tx_date, String(b.note || '').slice(0, 500), payment(b.payment_method, 'cash')];
 }
 
-// receipt_id: a number attaches that photo (replacing any other), null removes it, undefined leaves it.
-async function setReceipt(userId, txId, receiptId) {
-  if (receiptId === undefined) return;
-  if (receiptId === null) return pool.query('DELETE FROM receipts WHERE transaction_id=$1 AND user_id=$2', [txId, userId]);
-  const own = await pool.query('SELECT 1 FROM receipts WHERE id=$1 AND user_id=$2 AND (transaction_id IS NULL OR transaction_id=$3)', [Number(receiptId) || 0, userId, txId]);
-  if (!own.rowCount) return;
-  await pool.query('DELETE FROM receipts WHERE transaction_id=$1 AND id<>$2', [txId, receiptId]);
-  await pool.query('UPDATE receipts SET transaction_id=$1 WHERE id=$2', [txId, receiptId]);
+// receipt_ids: the photos of this transaction in order. Photos left out are deleted; undefined leaves them as they are.
+async function setReceipts(userId, txId, ids) {
+  if (!Array.isArray(ids)) return;
+  ids = [...new Set(ids.map(Number).filter((n) => n > 0))].slice(0, MAX_PHOTOS);
+  await pool.query('DELETE FROM receipts WHERE transaction_id=$1 AND user_id=$2 AND NOT (id = ANY($3::int[]))', [txId, userId, ids]);
+  for (const [i, id] of ids.entries())
+    await pool.query('UPDATE receipts SET transaction_id=$1, position=$2 WHERE id=$3 AND user_id=$4 AND (transaction_id IS NULL OR transaction_id=$1)', [txId, i, id, userId]);
 }
 
-const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color, rc.id AS receipt_id,
+const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
+    COALESCE((SELECT array_agg(rc.id ORDER BY rc.position, rc.id) FROM receipts rc WHERE rc.transaction_id=t.id), '{}') AS receipt_ids,
     r.total_payments, r.paid_before + (SELECT COALESCE(SUM(x.covers),0) FROM transactions x WHERE x.recurring_id=r.id AND x.recurring_month<=t.recurring_month)::int AS payment_no
-  FROM transactions t JOIN categories c ON c.id=t.category_id LEFT JOIN recurring r ON r.id=t.recurring_id
-  LEFT JOIN receipts rc ON rc.transaction_id=t.id`;
+  FROM transactions t JOIN categories c ON c.id=t.category_id LEFT JOIN recurring r ON r.id=t.recurring_id`;
 
 router.get('/', async (req, res) => {
   const { month, type, category_id, q } = req.query;
@@ -62,7 +62,7 @@ router.post('/', async (req, res) => {
     const { rows } = await pool.query(
       `INSERT INTO transactions(user_id,type,category_id,amount,currency,rate_to_base,amount_base,tx_date,note,payment_method)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [req.user.id, ...v]);
-    await setReceipt(req.user.id, rows[0].id, req.body.receipt_id);
+    await setReceipts(req.user.id, rows[0].id, req.body.receipt_ids);
     res.json(rows[0]);
   } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
 });
@@ -74,7 +74,7 @@ router.put('/:id', async (req, res) => {
       `UPDATE transactions SET type=$3,category_id=$4,amount=$5,currency=$6,rate_to_base=$7,amount_base=$8,tx_date=$9,note=$10,payment_method=$11,paid=COALESCE($12,paid)
        WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id, ...v, typeof req.body.paid === 'boolean' ? req.body.paid : null]);
     if (!r.rowCount) return res.status(404).json({ error: 'server_error' });
-    await setReceipt(req.user.id, Number(req.params.id), req.body.receipt_id);
+    await setReceipts(req.user.id, Number(req.params.id), req.body.receipt_ids);
     res.json({ ok: true });
   } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
 });

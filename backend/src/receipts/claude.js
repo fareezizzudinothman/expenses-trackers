@@ -16,7 +16,7 @@ const Receipt = z.object({
   category: z.string().nullable().describe('one of the given category names, or null if none fits'),
 });
 
-async function readClaude(buffer, today, categoryNames) {
+async function readClaude(buffers, today, categoryNames) {
   client ??= new Anthropic(); // reads ANTHROPIC_API_KEY
   const response = await client.beta.messages.parse({
     model: MODEL,
@@ -29,13 +29,14 @@ async function readClaude(buffer, today, categoryNames) {
     system: `You read photos of shop receipts and bills, mostly from Malaysia, for a personal expense tracker.
 Dates on Malaysian receipts are usually day first (05/12/2026 is 5 December 2026). Today is ${today}; a receipt is never dated in the future.
 The total is what the customer finally paid: after SST, service charge, discounts and rounding, not the cash given or the change.
-Prices without a currency sign on a Malaysian receipt are MYR.
+Prices without a currency sign on a Malaysian receipt are MYR; use the shop's address to tell the currency otherwise ($ in Singapore is SGD).
+Several photos are parts of one long receipt, top to bottom: read them together as one receipt. The total is usually near the end.
 Pick the category from this list only: ${categoryNames.join(', ')}.`,
     messages: [{
       role: 'user',
       content: [
-        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buffer.toString('base64') } },
-        { type: 'text', text: 'Read this receipt.' },
+        ...buffers.map((b) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b.toString('base64') } })),
+        { type: 'text', text: buffers.length > 1 ? `Read this receipt (${buffers.length} photos, top to bottom).` : 'Read this receipt.' },
       ],
     }],
   });

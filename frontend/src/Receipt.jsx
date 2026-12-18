@@ -9,11 +9,14 @@ export function ReceiptImage({ id, className, onClick }) {
   return src ? <img className={className} src={src} alt="" onClick={onClick} /> : <span className={className + ' loading'} />;
 }
 
-export function ReceiptViewer({ id, onClose }) {
+// All photos of a receipt, top to bottom, scrolled to the one that was tapped.
+export function ReceiptViewer({ ids, start = 0, onClose }) {
   const { t } = useApp();
+  const box = useRef();
+  useEffect(() => { const el = box.current?.children[start]; if (start && el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 300); }, [start]);
   return (
-    <Modal title={t('receipt')} onClose={onClose}>
-      <ReceiptImage id={id} className="receipt-full" />
+    <Modal title={t('receipt') + (ids.length > 1 ? ` (${ids.length})` : '')} onClose={onClose}>
+      <div className="receipt-pages" ref={box}>{ids.map((id) => <ReceiptImage key={id} id={id} className="receipt-full" />)}</div>
       <button className="btn" onClick={onClose}>{t('close')}</button>
     </Modal>
   );
