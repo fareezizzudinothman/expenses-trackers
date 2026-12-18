@@ -10,6 +10,10 @@ router.get('/', async (req, res) => {
     `SELECT type, COALESCE(SUM(amount_base),0)::float AS total FROM transactions
      WHERE paid AND user_id=$1 AND tx_date >= $2::date AND tx_date < $2::date + interval '1 month' GROUP BY type`, [uid, start]);
   const sum = (ty) => totals.rows.find((r) => r.type === ty)?.total || 0;
+  // Paid fixed items (bills, instalments) this month, to compare with everyday spending.
+  const fixed = (await pool.query(
+    `SELECT COALESCE(SUM(amount_base),0)::float AS total FROM transactions
+     WHERE paid AND user_id=$1 AND type='expense' AND recurring_id IS NOT NULL AND tx_date >= $2::date AND tx_date < $2::date + interval '1 month'`, [uid, start])).rows[0].total;
 
   const byCat = await pool.query(
     `SELECT c.name, c.icon, c.color, SUM(t.amount_base)::float AS total
@@ -48,7 +52,7 @@ router.get('/', async (req, res) => {
      FROM transactions t JOIN categories c ON c.id=t.category_id
      WHERE NOT t.paid AND t.user_id=$1 AND t.tx_date < $2::date + interval '1 month' ORDER BY t.tx_date, t.id`, [uid, start]);
 
-  res.json({ month, pending: pending.rows, income: sum('income'), expense: sum('expense'), by_category: byCat.rows,
+  res.json({ month, pending: pending.rows, income: sum('income'), expense: sum('expense'), fixed_expense: fixed, by_category: byCat.rows,
     daily: daily.rows, by_payment: byPayment.rows, series: series.rows, recent: recent.rows });
 });
 

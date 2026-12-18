@@ -66,6 +66,8 @@ export const dict = {
     readerAiHint: 'Most accurate, and suggests the category. Each receipt is sent to Anthropic and costs a small amount on your API account.',
     aiNoKey: 'To use the AI reader, add ANTHROPIC_API_KEY to the .env file on the server and restart the app.',
     scanReceiptShort: 'Scan', bn_dashboard: 'Home', bn_transactions: 'History', bn_fixed: 'Fixed', bn_budgets: 'Budgets', bn_categories: 'Categories', bn_settings: 'Settings',
+    d_spentSaved: 'Spent vs saved', d_spent: 'Spent', d_saved: 'Saved', d_ofIncome: 'of income', d_over: 'Over income by', d_noIncome: 'No income yet',
+    d_category: 'By category', d_other: 'Other', d_fixedDaily: 'Fixed vs daily', d_fixed: 'Fixed', d_daily: 'Daily',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -134,5 +136,7 @@ export const dict = {
     readerAiHint: 'Paling tepat, dan mencadangkan kategori. Setiap resit dihantar ke Anthropic dan dikenakan sedikit caj pada akaun API anda.',
     aiNoKey: 'Untuk guna pembaca AI, tambah ANTHROPIC_API_KEY dalam fail .env di pelayan dan mulakan semula aplikasi.',
     scanReceiptShort: 'Imbas', bn_dashboard: 'Utama', bn_transactions: 'Rekod', bn_fixed: 'Tetap', bn_budgets: 'Bajet', bn_categories: 'Kategori', bn_settings: 'Tetapan',
+    d_spentSaved: 'Belanja vs simpan', d_spent: 'Dibelanja', d_saved: 'Disimpan', d_ofIncome: 'drpd pendapatan', d_over: 'Melebihi pendapatan', d_noIncome: 'Tiada pendapatan',
+    d_category: 'Ikut kategori', d_other: 'Lain-lain', d_fixedDaily: 'Tetap vs harian', d_fixed: 'Tetap', d_daily: 'Harian',
   },
 };

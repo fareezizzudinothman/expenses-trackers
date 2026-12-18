@@ -101,7 +101,7 @@ export default function Transactions() {
   return (
     <>
       <div className="page-head"><h1>{t('transactions')}</h1><div className="spacer" />
-        <button className="btn primary" onClick={() => open()}>+ {t('add')}</button></div>
+        <button className="btn primary" onClick={() => open()}>+ {t('addTx')}</button></div>
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="row">
           <input type="month" style={{ width: 160 }} value={f.month} onChange={(e) => setF({ ...f, month: e.target.value })} />
