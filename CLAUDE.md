@@ -18,6 +18,7 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 - Backup button = pg_dump into `database/migration/` (for server migration). Import/export of data (CSV) is a separate feature.
 - Transactions have a `paid` flag. Unpaid ones must never count in totals or budgets.
 - Variable expenses (`recurring.variable`): each month's entry starts with amount 0 and not paid; it can only be marked paid with an amount (`PUT /api/transactions/:id/pay {amount}`).
+- When a feature changes how something works, update its "How it works" note in `frontend/src/help.js` (both languages).
 - Do not put sensitive data in this file.
 
 ## Receipt scan (see `.claude/skills/receipt-scan/SKILL.md`)

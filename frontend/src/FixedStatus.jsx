@@ -34,6 +34,7 @@ export default function FixedStatus({ month }) {
         <span className="fs-caret">{open ? '▲' : '▼'}</span>
       </button>
       <div className="meter ok" title={`${share}%`}><div style={{ width: share + '%' }} /></div>
+      {open && <p className="muted small fs-hint">💡 {t('checklistHint')}</p>}
       {open && (
         <div className="fs-cols">
           <div>

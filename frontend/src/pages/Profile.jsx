@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import Avatar from '../Avatar';
 
 const EMOJI = ['😀', '😎', '🤓', '🧕', '👨', '👩', '👶', '🐱', '🐯', '🐼', '🦊', '🐸', '🦁', '🐧', '🚀', '⚽'];
@@ -49,7 +50,8 @@ export default function Profile() {
 
   return (
     <>
-      <div className="page-head"><h1>{t('profile')}</h1></div>
+      <div className="page-head"><h1>{t('profile')} <HelpButton page="profile" /></h1></div>
+      <HelpNote page="profile" />
       <div className="grid g2e">
         <section className="card">
           <div className="profile-head"><Avatar user={user} size={96} />

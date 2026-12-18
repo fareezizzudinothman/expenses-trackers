@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import Modal from '../Modal';
 
 const EMPTY = { name: '', type: 'expense', icon: '📦', color: '#6b7280' };
@@ -41,8 +42,9 @@ export default function Categories() {
 
   return (
     <>
-      <div className="page-head"><h1>{t('categories')}</h1><div className="spacer" />
+      <div className="page-head"><h1>{t('categories')} <HelpButton page="categories" /></h1><div className="spacer" />
         <button className="btn primary" onClick={() => { setErr(''); setEdit({ ...EMPTY }); }}>+ {t('add')}</button></div>
+      <HelpNote page="categories" />
       <div className="grid g2e"><Group type="expense" /><Group type="income" /></div>
       {edit && (
         <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>

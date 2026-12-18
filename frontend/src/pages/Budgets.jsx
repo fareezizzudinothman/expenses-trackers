@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import Modal from '../Modal';
 import { monthNow } from '../currencies';
 
@@ -25,9 +26,10 @@ export default function Budgets() {
 
   return (
     <>
-      <div className="page-head"><h1>{t('budgets')}</h1><div className="spacer" />
+      <div className="page-head"><h1>{t('budgets')} <HelpButton page="budgets" /></h1><div className="spacer" />
         <input type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         <button className="btn primary" onClick={() => setEdit({ category_id: '', amount: '' })}>+ {t('add')}</button></div>
+      <HelpNote page="budgets" />
       <p className="muted">{t('budgetNote')}</p>
       {rows.length > 0 && <div className="card stat" style={{ marginBottom: 16 }}>
         <div className="label">{t('total')}: {t('spent')} / {t('budget')}</div>

@@ -36,6 +36,7 @@ database/
 - Scan receipts: a photo fills in amount, date, shop and category; the photos stay with the transaction (see [Receipt scanning](#receipt-scanning))
 - Payment methods: cash, debit card, credit card, QR Pay, e-wallet, ShopeePay, TikTok Pay, bank transfer
 - Profile: change password, upload a photo or choose an avatar
+- "How it works" notes on every page (shown on the first visit; ℹ️ next to the page title shows them again) and one-line hints in the Add form, checklist and side panel
 - BM / English switch and light/dark + 5 accent colours (top bar)
 - PWA: an Install button on phones (needs HTTPS when opened from another device)
 - Backup (admin): pg_dump into `database/migration/` for server migration

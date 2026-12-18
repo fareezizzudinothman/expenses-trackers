@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { api } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import { monthNow, today, shiftMonth, DATA_CHANGED } from '../currencies';
 
 const daysIn = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); };
@@ -170,7 +171,7 @@ export default function Dashboard() {
   return (
     <div className={month !== shown && !err ? 'refetching' : ''}>
       <div className="page-head">
-        <div><h1>{t('hello')}, {user.username}</h1>
+        <div><h1>{t('hello')}, {user.username} <HelpButton page="dashboard" /></h1>
           <span className="muted">{monthName(shown, { month: 'long', year: 'numeric' })}</span></div>
         <div className="spacer" />
         <div className="month-nav">
@@ -179,6 +180,7 @@ export default function Dashboard() {
           <button className="btn" aria-label={t('nextMonth')} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
         </div>
       </div>
+      <HelpNote page="dashboard" />
       {err && <p className="error">{t(err)}</p>}
 
       {empty ? (
