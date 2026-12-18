@@ -26,7 +26,7 @@ database/
 
 ## Features
 - Username + password login/register (first user is admin)
-- Dashboard: totals, 6-month chart, spending by category, recent transactions
+- Dashboard: totals, three rings in one row (spent vs saved, by category, fixed vs daily, with percentages), 6-month chart, spending by category, recent transactions
 - Income/expense transactions, multi-currency (rates from frankfurter.app, manual override)
 - Categories (icon, colour) and monthly budgets with progress
 - Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid, early settlement, and which month's salary paid for each

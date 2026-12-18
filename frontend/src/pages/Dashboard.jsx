@@ -26,6 +26,65 @@ function ChartTip({ active, payload, label, title, fmt }) {
   );
 }
 
+// One ring: each part is an arc, with a 2px gap between parts. Hover a part (or read the legend) for its numbers.
+function Donut({ title, parts, center, centerSub, fmt, extra }) {
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  const R = 40, C = 2 * Math.PI * R, gap = parts.filter((p) => p.value > 0).length > 1 ? 2 : 0;
+  let at = 0;
+  return (
+    <section className="card donut-card">
+      <h3>{title}</h3>
+      <div className="donut">
+        <svg viewBox="0 0 100 100" role="img" aria-label={`${title}: ${parts.map((p) => `${p.label} ${pct(p.value, total)}`).join(', ')}`}>
+          <circle cx="50" cy="50" r={R} className="donut-track" />
+          {total > 0 && parts.map((p) => {
+            const len = (p.value / total) * C;
+            const arc = <circle key={p.label} cx="50" cy="50" r={R} stroke={p.color} className="donut-arc"
+              strokeDasharray={`${Math.max(len - gap, 0.01)} ${C}`} strokeDashoffset={-at} transform="rotate(-90 50 50)">
+              <title>{`${p.label}: ${pct(p.value, total)} · ${fmt(p.value)}`}</title></circle>;
+            at += len;
+            return arc;
+          })}
+        </svg>
+        <div className="donut-center"><b>{total > 0 ? center : '–'}</b><span>{total > 0 ? centerSub : ''}</span></div>
+      </div>
+      <ul className="donut-legend">
+        {parts.map((p) => (
+          <li key={p.label} title={`${p.label}: ${fmt(p.value)}`}><i style={{ background: p.color }} /><span className="lg-name">{p.label}</span>
+            <b>{pct(p.value, total)}</b><span className="lg-amt">{fmt(p.value)}</span></li>))}
+        {extra}
+      </ul>
+    </section>
+  );
+}
+const pct = (v, total) => (total > 0 ? Math.round((v / total) * 100) + '%' : '0%');
+
+// The row of three rings under the totals: always one line, also on phones.
+function Donuts({ d, fmt, t }) {
+  const over = Math.max(d.expense - d.income, 0);
+  const spentShare = d.income > 0 ? Math.round((d.expense / d.income) * 100) : null;
+  const cats = d.by_category.slice(0, 4).map((c) => ({ label: `${c.icon} ${c.name}`, value: c.total, color: c.color }));
+  const rest = d.by_category.slice(4).reduce((s, c) => s + c.total, 0);
+  if (rest > 0) cats.push({ label: t('d_other'), value: rest, color: 'var(--chart-context)' });
+  const top = d.by_category[0];
+  const daily = Math.max(d.expense - d.fixed_expense, 0);
+  return (
+    <div className="donuts dash-row">
+      <Donut title={t('d_spentSaved')} fmt={fmt}
+        parts={d.income > 0 ? [{ label: t('d_spent'), value: Math.min(d.expense, d.income), color: 'var(--chart-expense)' },
+          { label: t('d_saved'), value: Math.max(d.income - d.expense, 0), color: 'var(--chart-income)' }]
+          : [{ label: t('d_spent'), value: d.expense, color: 'var(--chart-expense)' }]}
+        center={spentShare === null ? '–' : spentShare + '%'} centerSub={spentShare === null ? t('d_noIncome') : t('d_ofIncome')}
+        extra={d.income === 0 ? <li className="muted">{t('d_noIncome')}</li> : over > 0 && <li className="neg">{t('d_over')} {fmt(over)}</li>} />
+      <Donut title={t('d_category')} fmt={fmt} parts={cats}
+        center={top ? pct(top.total, d.expense) : '–'} centerSub={top ? top.name : ''} />
+      <Donut title={t('d_fixedDaily')} fmt={fmt}
+        parts={[{ label: t('d_fixed'), value: d.fixed_expense, color: 'var(--chart-fixed)' }, { label: t('d_daily'), value: daily, color: 'var(--chart-expense)' }]}
+        center={pct(d.fixed_expense, d.expense)} centerSub={t('d_fixed').toLowerCase()} />
+    </div>
+  );
+}
+
 // A chart card with a legend and a table view of the same numbers.
 function ChartCard({ title, series, rows, head, rowLabel, fmt, t, children }) {
   const [table, setTable] = useState(false);
@@ -128,13 +187,11 @@ export default function Dashboard() {
           <input type="month" aria-label={t('month')} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
           <button className="btn" aria-label={t('nextMonth')} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
         </div>
-        <Link className="btn primary" to="/transactions" state={{ add: true }}>+ {t('addTx')}</Link>
       </div>
       {err && <p className="error">{t(err)}</p>}
 
       {empty ? (
-        <div className="card empty"><h2>{t('welcome')}</h2><p className="muted">{t('welcomeHint')}</p>
-          <Link className="btn primary" to="/transactions" state={{ add: true }}>+ {t('addTx')}</Link></div>
+        <div className="card empty"><h2>{t('welcome')}</h2><p className="muted">{t('welcomeHint')}</p></div>
       ) : (<>
         <div className="kpis">
           <div className="card kpi hero"><div className="label">{t('balance')}</div><div className="value">{fmt(balance)}</div>
@@ -146,6 +203,8 @@ export default function Dashboard() {
           <div className="card kpi"><div className="label">{t('dailyAvg')}</div>
             <div className="value">{fmt(d.expense / lastDay)}</div><div className="sub">{t('perDays').replace('{n}', lastDay)}</div></div>
         </div>
+
+        <Donuts d={d} fmt={fmt} t={t} />
 
         {(d.pending.length > 0 || plans.length > 0) && (
           <div className="grid g2e dash-row">
