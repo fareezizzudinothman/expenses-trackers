@@ -13,15 +13,17 @@ const handle = (fn) => async (req, res) => {
 
 async function clean(userId, b) {
   const name = String(b.name || '').trim().slice(0, 80);
-  const amount = Number(b.amount), due = Number(b.due_day);
+  const due = Number(b.due_day);
+  const variable = b.variable === true; // amount changes each month: entered when paying
+  const amount = variable ? 0 : Number(b.amount);
   const currency = String(b.currency || '').toUpperCase();
-  if (!name || !(amount > 0) || !/^[A-Z]{3}$/.test(currency) || !Number.isInteger(due) || due < 1 || due > 31) throw bad('server_error');
+  if (!name || !(variable || amount > 0) || !/^[A-Z]{3}$/.test(currency) || !Number.isInteger(due) || due < 1 || due > 31) throw bad('server_error');
   const cat = (await pool.query('SELECT type FROM categories WHERE id=$1 AND user_id=$2', [Number(b.category_id) || 0, userId])).rows[0];
-  if (!cat) throw bad('server_error');
-  const total = b.total_payments ? Number(b.total_payments) : null;
+  if (!cat || (variable && cat.type !== 'expense')) throw bad('server_error');
+  const total = b.total_payments && !variable ? Number(b.total_payments) : null;
   const before = total ? Number(b.paid_before) || 0 : 0;
   if (total !== null && !(Number.isInteger(total) && Number.isInteger(before) && total >= 1 && total <= 600 && before >= 0 && before < total)) throw bad('bad_installment');
-  return { name, amount, currency, due, category_id: Number(b.category_id), type: cat.type, total, before,
+  return { name, amount, variable, currency, due, category_id: Number(b.category_id), type: cat.type, total, before,
     pay: payment(b.payment_method, 'transfer') };
 }
 
@@ -39,9 +41,9 @@ router.post('/', handle(async (req) => {
   const now = today().slice(0, 7);
   const last = req.body.start === 'next' ? now : addMonth(now, -1);
   const { rows } = await pool.query(
-    `INSERT INTO recurring(user_id,category_id,name,type,amount,currency,payment_method,due_day,total_payments,paid_before,last_month)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [req.user.id, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, c.due, c.total, c.before, last]);
+    `INSERT INTO recurring(user_id,category_id,name,type,amount,currency,payment_method,due_day,total_payments,paid_before,last_month,variable)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [req.user.id, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, c.due, c.total, c.before, last, c.variable]);
   await generateOne(rows[0].id).catch((e) => console.error('fixed item', rows[0].id, e.message)); // the timer retries
   return rows[0];
 }));
@@ -61,12 +63,14 @@ router.put('/:id', handle(async (req) => {
     const made = (await client.query('SELECT COALESCE(SUM(covers),0)::int AS n FROM transactions WHERE recurring_id=$1', [id])).rows[0].n;
     if (c.total && c.before + made > c.total) throw bad('bad_installment');
     await client.query(
-      `UPDATE recurring SET category_id=$2,name=$3,type=$4,amount=$5,currency=$6,payment_method=$7,due_day=$8,total_payments=$9,paid_before=$10 WHERE id=$1`,
-      [id, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, c.due, c.total, c.before]);
+      `UPDATE recurring SET category_id=$2,name=$3,type=$4,amount=$5,currency=$6,payment_method=$7,due_day=$8,total_payments=$9,paid_before=$10,variable=$11 WHERE id=$1`,
+      [id, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, c.due, c.total, c.before, c.variable]);
+    // A variable item keeps any amount already typed into this month's entry.
     await client.query(
-      `UPDATE transactions SET category_id=$3,note=$4,type=$5,amount=$6,currency=$7,payment_method=$8,tx_date=$9,rate_to_base=$10,amount_base=$11
+      `UPDATE transactions SET category_id=$3,note=$4,type=$5,amount=CASE WHEN $12 THEN amount ELSE $6 END,currency=$7,payment_method=$8,tx_date=$9,rate_to_base=$10,
+         amount_base=CASE WHEN $12 THEN round(amount*$10, 2) ELSE $11 END
        WHERE recurring_id=$1 AND recurring_month=$2 AND NOT paid`,
-      [id, now, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, dueDate(now, c.due), rate, toBase(c.amount, rate)]);
+      [id, now, c.category_id, c.name, c.type, c.amount, c.currency, c.pay, dueDate(now, c.due), rate, toBase(c.amount, rate), c.variable]);
     await client.query('COMMIT');
   } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
   return { ok: true };
