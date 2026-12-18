@@ -30,13 +30,36 @@ database/
 - Income/expense transactions, multi-currency (rates from frankfurter.app, manual override)
 - Categories (icon, colour) and monthly budgets with progress
 - Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid, early settlement, and which month's salary paid for each
-- Scan receipts: photo fills in amount, date, shop and category; the photo stays with the transaction. Long receipts: up to 5 photos, read together.
-- Payment methods: cash, debit card, credit card, QR Pay, e-wallet, ShopeePay, TikTok Pay, bank transfer. Free reader (Tesseract, on your server) or AI reader (Claude, needs `ANTHROPIC_API_KEY` in `.env`), chosen in Settings
+- Scan receipts: a photo fills in amount, date, shop and category; the photos stay with the transaction (see [Receipt scanning](#receipt-scanning))
+- Payment methods: cash, debit card, credit card, QR Pay, e-wallet, ShopeePay, TikTok Pay, bank transfer
 - Profile: change password, upload a photo or choose an avatar
 - BM / English switch and light/dark + 5 accent colours (top bar)
 - PWA: an Install button on phones (needs HTTPS when opened from another device)
 - Backup (admin): pg_dump into `database/migration/` for server migration
 - CSV import / export of transactions (Settings)
+
+## Receipt scanning
+**How to use**
+1. Phone: tap the round 📷 **Scan** button in the middle of the bottom bar. Desktop or phone: **Transactions → + Add**, then **📷 Take photo** or **🖼️ Gallery**.
+2. The form fills in **amount** (from the Total / Grand Total / Jumlah line), **date**, **shop name** (into Note), **currency** (when the receipt shows RM, S$, ...) and a **suggested category**.
+3. Check the fields, choose the payment method and save. The photo is kept; 🧾 in the list opens it.
+4. **Long receipt?** Add the next part as another photo (up to 5). All photos are read together as one receipt. If no Total line was found, the form warns that the amount is a guess.
+5. Photos can also be added to, replaced on, or removed from any existing transaction (edit it).
+
+**Two readers** (Settings → Receipt reader, admin only)
+| | Free reader | AI reader (Claude) |
+|---|---|---|
+| Runs on | your server (Tesseract, English + Malay) | Anthropic API (photos are sent to Anthropic) |
+| Cost | free | paid per receipt on your Anthropic API account |
+| Best for | clear, flat receipts | faded, curled or crumpled receipts |
+| Needs | nothing (built into the Docker image) | `ANTHROPIC_API_KEY=...` in `.env`, then `docker compose up -d` |
+
+If the AI reader fails for any reason, the free reader is used and the form says so.
+
+**Notes**
+- Photos are shrunk in the browser (about 300 KB), stored in the database and included in backups, so they move with a server migration.
+- Photos from forms that were never saved are deleted after a day.
+- Fields you typed yourself are never overwritten by a scan; always check the result before saving.
 
 ## Migrate to another server
 1. Settings > Backup > Create backup, download the `.sql` (or copy from `database/migration/`).
