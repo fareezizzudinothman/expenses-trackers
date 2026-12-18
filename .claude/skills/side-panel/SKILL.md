@@ -4,7 +4,8 @@ description: The floating 📋 panel on the right of every page (upcoming this m
 ---
 
 ## Side panel (`frontend/src/SidePanel.jsx`, mounted in `App.jsx` after `<main>`)
-- Tab `.sp-tab` fixed to the right edge. Users drag it up/down (pointer events, `touch-action:none`; <6px movement = tap); its place is saved as a share of the usable height in `localStorage.sidePanelTabY` (default 0.3), kept below the top bar and above the phone bottom bar. It opens on `click`, not pointerup: on phones the follow-up click would otherwise hit the new backdrop and close the panel; the click right after a drag is ignored. with a badge = unpaid items due up to the end of this month (`/api/dashboard` `pending`, overdue included).
+- Tab `.sp-tab` fixed to the right edge. Users drag it up/down (pointer events, `touch-action:none`; <6px movement = tap); its place is saved as a share of the usable height in `localStorage.sidePanelTabY` (default 0.3), kept below the top bar and above the phone bottom bar. It opens on `click`, not pointerup: on phones the follow-up click would otherwise hit the new backdrop and close the panel; the click right after a drag is ignored.
+- The tab has a badge = unpaid items due up to the end of this month (`/api/dashboard` `pending`, overdue included).
 - Opens `.side-panel` (slides in from the right, 380px / 88vw). Closes on backdrop click/tap (`.sp-back`), Esc, ✕ or page change.
 - Data: `/api/dashboard?month=<current>` (pending, recent) + `/api/recurring` (instalments still running), reloaded on every page change and on `DATA_CHANGED`.
 - Home no longer shows Upcoming, Instalments or Recent; they live only here.
