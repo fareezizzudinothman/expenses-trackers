@@ -12,6 +12,7 @@ import Profile from './pages/Profile';
 import Avatar from './Avatar';
 import InstallButton from './InstallButton';
 import { photoToJpeg } from './receipt';
+import SidePanel from './SidePanel';
 
 const ACCENTS = ['blue', 'green', 'purple', 'orange', 'red'];
 const NAV = [
@@ -99,6 +100,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
+        <SidePanel />
       </div>
       <nav className="bottomnav">
         {NAV.map(([to, k, i], n) => [

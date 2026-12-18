@@ -4,7 +4,8 @@ import { api } from '../api';
 import { useApp } from '../store';
 import Modal from '../Modal';
 import { ReceiptImage, ReceiptViewer, PhotoButtons } from '../Receipt';
-import { CURRENCIES, PAYMENTS, monthNow, today } from '../currencies';
+import { CURRENCIES, PAYMENTS, monthNow, today, shiftMonth, DATA_CHANGED, dataChanged } from '../currencies';
+import FixedStatus from '../FixedStatus';
 
 const MAX_PHOTOS = 5;
 
@@ -35,14 +36,16 @@ export default function Transactions() {
     onPhoto(state.photo, true, []);
     navigate(pathname, { replace: true, state: null }); // so a refresh does not scan again
   }, [navKey]);
-  useEffect(load, [f]);
+  const [tick, setTick] = useState(0); // bumped when something changes elsewhere, e.g. paid in the side panel
+  useEffect(() => { const h = () => setTick((x) => x + 1); window.addEventListener(DATA_CHANGED, h); return () => window.removeEventListener(DATA_CHANGED, h); }, []);
+  useEffect(load, [f, tick]);
 
   function blank() { return { type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash', receipt_ids: [] }; }
   async function save(e) {
     e.preventDefault(); setErr('');
     try {
       await api(edit.id ? `/transactions/${edit.id}` : '/transactions', { method: edit.id ? 'PUT' : 'POST', body: edit });
-      setEdit(null); load();
+      setEdit(null); dataChanged();
     } catch (x) { setErr(x.message); }
   }
   // Uploads the photo. For a new transaction all its photos (a long receipt can take several) are read
@@ -78,9 +81,9 @@ export default function Transactions() {
   const dropPhoto = (id) => setEdit((e) => ({ ...e, receipt_ids: e.receipt_ids.filter((x) => x !== id) }));
   async function del(r) {
     if (!confirm(t('confirmDelete'))) return;
-    await api(`/transactions/${r.id}`, { method: 'DELETE' }); load();
+    await api(`/transactions/${r.id}`, { method: 'DELETE' }); dataChanged();
   }
-  async function pay(r) { await api(`/transactions/${r.id}/pay`, { method: 'PUT' }); load(); }
+  async function pay(r) { await api(`/transactions/${r.id}/pay`, { method: 'PUT' }); dataChanged(); }
   const open = (r) => { setErr(''); setScan(null); auto.current = {}; setEdit(r ? { ...r, currency: r.currency.trim(), tx_date: r.tx_date.slice(0, 10),
     rate: Number(r.rate_to_base) === 1 ? '' : Number(r.rate_to_base) } : blank()); };
   const sum = (ty) => rows.filter((r) => r.paid && r.type === ty).reduce((s, r) => s + Number(r.amount_base), 0);
@@ -104,7 +107,11 @@ export default function Transactions() {
         <button className="btn primary" onClick={() => open()}>+ {t('addTx')}</button></div>
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="row">
-          <input type="month" style={{ width: 160 }} value={f.month} onChange={(e) => setF({ ...f, month: e.target.value })} />
+          <div className="month-nav">
+            <button type="button" className="btn" aria-label={t('prevMonth')} onClick={() => setF({ ...f, month: shiftMonth(f.month || monthNow(), -1) })}>‹</button>
+            <input type="month" aria-label={t('month')} value={f.month} onChange={(e) => setF({ ...f, month: e.target.value })} />
+            <button type="button" className="btn" aria-label={t('nextMonth')} onClick={() => setF({ ...f, month: shiftMonth(f.month || monthNow(), 1) })}>›</button>
+          </div>
           <select style={{ width: 140 }} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, category_id: '' })}>
             <option value="">{t('all')}</option><option value="expense">{t('expense')}</option><option value="income">{t('income')}</option></select>
           <select style={{ width: 180 }} value={f.category_id} onChange={(e) => setF({ ...f, category_id: e.target.value })}>
@@ -115,6 +122,7 @@ export default function Transactions() {
           <span className="pos">+{fmt(sum('income'))}</span><span className="neg">−{fmt(sum('expense'))}</span>
         </div>
       </div>
+      <FixedStatus month={f.month || monthNow()} tick={tick} onPay={pay} />
       <div className="card tx-card">
         {rows.length === 0 ? <p className="muted">{t('none')}</p> : (
           <table>
