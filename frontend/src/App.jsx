@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate, NavLink, Link } from 'react-router-dom';
+import { useRef } from 'react';
+import { Routes, Route, Navigate, NavLink, Link, useNavigate } from 'react-router-dom';
 import { useApp } from './store';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
@@ -10,12 +11,33 @@ import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import Avatar from './Avatar';
 import InstallButton from './InstallButton';
+import { photoToJpeg } from './receipt';
 
 const ACCENTS = ['blue', 'green', 'purple', 'orange', 'red'];
 const NAV = [
   ['/', 'dashboard', '📊'], ['/transactions', 'transactions', '💸'],
   ['/fixed', 'fixed', '📅'], ['/budgets', 'budgets', '🎯'], ['/categories', 'categories', '🏷️'], ['/settings', 'settings', '⚙️'],
 ];
+
+// Middle button of the phone bar: opens the camera, then the Add form reads the receipt.
+function CameraButton() {
+  const { t } = useApp();
+  const input = useRef();
+  const navigate = useNavigate();
+  async function pick(e) {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    let photo = null;
+    try { photo = await photoToJpeg(f); } catch { /* the form shows "cannot be used as a picture" */ }
+    navigate('/transactions', { state: { photo } });
+  }
+  return (
+    <>
+      <button className="bn-camera" aria-label={t('scanReceiptShort')} onClick={() => input.current.click()}><span>📷</span><small>{t('scanReceiptShort')}</small></button>
+      <input ref={input} name="camera-tab" type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+    </>
+  );
+}
 
 export function Swatches() {
   const { t, accent, pref } = useApp();
@@ -79,9 +101,10 @@ export default function App() {
         </main>
       </div>
       <nav className="bottomnav">
-        {NAV.map(([to, k, i]) => (
-          <NavLink key={to} to={to} end={to === '/'} className="bn"><span>{i}</span><small>{t(k)}</small></NavLink>
-        ))}
+        {NAV.map(([to, k, i], n) => [
+          n === 3 && <CameraButton key="camera" />,
+          <NavLink key={to} to={to} end={to === '/'} className="bn"><span>{i}</span><small>{t('bn_' + k)}</small></NavLink>,
+        ])}
       </nav>
     </div>
   );
