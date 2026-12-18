@@ -6,6 +6,7 @@ import Modal from '../Modal';
 import { ReceiptImage, ReceiptViewer, PhotoButtons } from '../Receipt';
 import { CURRENCIES, PAYMENTS, monthNow, today, shiftMonth, DATA_CHANGED, dataChanged } from '../currencies';
 import FixedStatus from '../FixedStatus';
+import PayControl from '../PayControl';
 
 const MAX_PHOTOS = 5;
 
@@ -43,11 +44,25 @@ export default function Transactions() {
   function blank() { return { type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), rate: '', tx_date: today(), note: '', payment_method: 'cash', receipt_ids: [] }; }
   async function save(e) {
     e.preventDefault(); setErr('');
+    if (edit.variable) return saveVariable();
     try {
       await api(edit.id ? `/transactions/${edit.id}` : '/transactions', { method: edit.id ? 'PUT' : 'POST', body: edit });
       setEdit(null); dataChanged();
     } catch (x) { setErr(x.message); }
   }
+  // Variable tab: sets up a monthly bill without an amount. Each month it appears as "not paid yet";
+  // the amount is typed in when it is marked paid.
+  async function saveVariable() {
+    try {
+      await api('/recurring', { method: 'POST', body: { variable: true, type: 'expense', name: edit.note, category_id: edit.category_id,
+        currency: edit.currency, payment_method: edit.payment_method, due_day: edit.due_day, start: edit.start } });
+      setEdit(null); dataChanged();
+    } catch (x) { setErr(x.message); }
+  }
+  const setTab = (tab) => setEdit({ ...edit, type: tab === 'income' ? 'income' : 'expense', variable: tab === 'variable', category_id: '',
+    due_day: edit.due_day || Number(today().slice(8)), start: edit.start || 'this' });
+  const tab = edit?.variable ? 'variable' : edit?.type;
+
   // Uploads the photo. For a new transaction all its photos (a long receipt can take several) are read
   // together, and the form is filled in: empty fields, and fields an earlier photo filled that you have not changed.
   async function onPhoto(image, isNew = !editNow.current?.id, ids = editNow.current?.receipt_ids || []) {
@@ -122,7 +137,7 @@ export default function Transactions() {
           <span className="pos">+{fmt(sum('income'))}</span><span className="neg">−{fmt(sum('expense'))}</span>
         </div>
       </div>
-      <FixedStatus month={f.month || monthNow()} tick={tick} onPay={pay} />
+      <FixedStatus month={f.month || monthNow()} />
       <div className="card tx-card">
         {rows.length === 0 ? <p className="muted">{t('none')}</p> : (
           <table>
@@ -137,11 +152,12 @@ export default function Transactions() {
                   {!r.paid && <div className="unpaid">{t(r.type === 'income' ? 'notReceived' : 'notPaid')}</div>}</td>
                 <td className="hide-m">{r.note}</td><td className="hide-m">{t(r.payment_method)}</td>
                 <td className={'num ' + (r.type === 'income' ? 'pos' : 'neg')}>
-                  {r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}
+                  {!r.paid && r.variable && !(Number(r.amount) > 0) ? <span className="muted small">{t('amountNeeded')}</span>
+                    : <>{r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}</>}
                   {r.currency.trim() !== user.base_currency.trim() && <div className="muted" style={{ fontSize: '.75rem' }}>≈ {fmt(r.amount_base)}</div>}
                 </td>
                 <td className="num acts">
-                  {!r.paid && <><button className="btn sm primary" onClick={() => pay(r)}>{t(r.type === 'income' ? 'markReceived' : 'markPaid')}</button>{' '}</>}
+                  {!r.paid && <><PayControl key={r.id + ':' + r.amount} row={r} compact />{' '}</>}
                   <button className="btn sm" onClick={() => open(r)}>✏️</button>{' '}
                   <button className="btn sm danger" onClick={() => del(r)}>🗑️</button></td>
               </tr>))}</tbody>
@@ -150,7 +166,7 @@ export default function Transactions() {
       {edit && (
         <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>
           <form onSubmit={save}>
-            <div className="receipt-box">
+            {!edit.variable && <div className="receipt-box">
               {edit.receipt_ids.length > 0 && <div className="receipt-strip">
                 {edit.receipt_ids.map((id, i) => (
                   <div key={id} className="receipt-page">
@@ -164,16 +180,17 @@ export default function Transactions() {
                 {scan?.busy ? <div className="scanning">⏳ {t(edit.id ? 'uploading' : 'reading')}</div>
                   : edit.receipt_ids.length < MAX_PHOTOS && <PhotoButtons onPhoto={(img) => onPhoto(img)} />}
               </div>
-            </div>
-            {scan?.note && <p className={'small ' + (scan.error ? 'error' : 'pos')} role="status">{t(scan.note)}
+            </div>}
+            {scan?.note && !edit.variable && <p className={'small ' + (scan.error ? 'error' : 'pos')} role="status">{t(scan.note)}
               {scan.reader && <span className="muted"> · {t(scan.reader === 'claude' ? 'readerAi' : 'readerFree')}</span>}
               {scan.fallback && <span className="muted"> ({t('fallback_' + scan.fallback)})</span>}
               {scan.warn && <span className="warn"><br />⚠️ {t(scan.warn)}</span>}</p>}
             <div className="seg" style={{ marginBottom: 12 }}>
-              {['expense', 'income'].map((ty) => (
-                <button type="button" key={ty} className={edit.type === ty ? 'on' : ''} style={{ flex: 1 }}
-                  onClick={() => setEdit({ ...edit, type: ty, category_id: '' })}>{t(ty)}</button>))}
+              {(edit.id ? ['expense', 'income'] : ['expense', 'variable', 'income']).map((k) => (
+                <button type="button" key={k} className={tab === k ? 'on' : ''} style={{ flex: 1 }}
+                  onClick={() => setTab(k)}>{t(k === 'variable' ? 'variableTab' : k)}</button>))}
             </div>
+            {edit.variable ? <VariableFields edit={edit} setEdit={setEdit} cats={cats} t={t} /> : <>
             <div className="row">
               <label style={{ flex: 2 }}>{t('amount')}<input type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} required /></label>
               <label style={{ flex: 1 }}>{t('currency')}<select value={edit.currency} onChange={(e) => setEdit({ ...edit, currency: e.target.value, rate: '' })}>
@@ -191,6 +208,7 @@ export default function Transactions() {
             <label>{t('note')}<input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
             {edit.id && (edit.recurring_id || !edit.paid) && <label className="check"><input type="checkbox" checked={edit.paid} onChange={(e) => setEdit({ ...edit, paid: e.target.checked, ...(e.target.checked && { tx_date: today() }) })} />
               {t(edit.type === 'income' ? 'received' : 'paid')}</label>}
+            </>}
             {err && <div className="error">{t(err)}</div>}
             <div className="row"><button className="btn primary" disabled={scan?.busy}>{t('save')}</button>
               <button type="button" className="btn" onClick={() => setEdit(null)}>{t('cancel')}</button></div>
@@ -199,4 +217,26 @@ export default function Transactions() {
       {view && <ReceiptViewer ids={view.ids} start={view.start} onClose={() => setView(null)} />}
     </>
   );
+}
+
+// Variable tab of the Add form: a monthly bill whose amount changes, so no amount here.
+function VariableFields({ edit, setEdit, cats, t }) {
+  const set = (p) => setEdit({ ...edit, ...p });
+  return (<>
+    <p className="muted small variable-hint">💡 {t('variableHint')}</p>
+    <label>{t('name')}<input name="variable-name" placeholder={t('variableExample')} maxLength={80} value={edit.note} onChange={(e) => set({ note: e.target.value })} required /></label>
+    <label>{t('category')}<select value={edit.category_id} onChange={(e) => set({ category_id: e.target.value })} required>
+      <option value="" />{cats.filter((c) => c.type === 'expense').map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select></label>
+    <div className="row nowrap">
+      <label style={{ flex: 1 }}>{t('dueDay')}<input name="variable-due" type="number" min="1" max="31" value={edit.due_day} onChange={(e) => set({ due_day: e.target.value })} required /></label>
+      <label style={{ flex: 1 }}>{t('currency')}<select value={edit.currency} onChange={(e) => set({ currency: e.target.value })}>
+        {[...new Set([edit.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
+    </div>
+    <div className="row nowrap">
+      <label style={{ flex: 1 }}>{t('payment')}<select value={edit.payment_method} onChange={(e) => set({ payment_method: e.target.value })}>
+        {PAYMENTS.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label>
+      <label style={{ flex: 1 }}>{t('start')}<select value={edit.start} onChange={(e) => set({ start: e.target.value })}>
+        <option value="this">{t('startThis')}</option><option value="next">{t('startNext')}</option></select></label>
+    </div>
+  </>);
 }

@@ -48,8 +48,8 @@ router.get('/', async (req, res) => {
 
   // Fixed items waiting to be paid: the selected month, plus anything still open from earlier months.
   const pending = await pool.query(
-    `SELECT t.id, t.type, t.amount, t.currency, t.tx_date, t.note, c.icon AS category_icon
-     FROM transactions t JOIN categories c ON c.id=t.category_id
+    `SELECT t.id, t.type, t.amount, t.currency, t.tx_date, t.note, c.icon AS category_icon, COALESCE(r.variable, FALSE) AS variable
+     FROM transactions t JOIN categories c ON c.id=t.category_id LEFT JOIN recurring r ON r.id=t.recurring_id
      WHERE NOT t.paid AND t.user_id=$1 AND t.tx_date < $2::date + interval '1 month' ORDER BY t.tx_date, t.id`, [uid, start]);
 
   res.json({ month, pending: pending.rows, income: sum('income'), expense: sum('expense'), fixed_expense: fixed, by_category: byCat.rows,

@@ -18,13 +18,13 @@ export default function Fixed() {
   const set = (patch) => setEdit({ ...edit, ...patch });
   const open = (r) => {
     setErr('');
-    setEdit(r ? { ...r, currency: r.currency.trim(), installment: !!r.total_payments, total_payments: r.total_payments || '' }
+    setEdit(r ? { ...r, currency: r.currency.trim(), installment: !!r.total_payments, total_payments: r.total_payments || '', amount: r.variable ? '' : r.amount }
       : { name: '', type: 'expense', category_id: '', amount: '', currency: user.base_currency.trim(), payment_method: 'transfer', due_day: 1, installment: false, total_payments: '', paid_before: 0, start: 'this' });
   };
   async function save(e) {
     e.preventDefault(); setErr('');
     try {
-      await api(edit.id ? `/recurring/${edit.id}` : '/recurring', { method: edit.id ? 'PUT' : 'POST', body: { ...edit, total_payments: edit.installment ? edit.total_payments : null } });
+      await api(edit.id ? `/recurring/${edit.id}` : '/recurring', { method: edit.id ? 'PUT' : 'POST', body: { ...edit, variable: !!edit.variable && edit.type === 'expense', total_payments: edit.installment ? edit.total_payments : null } });
       setEdit(null); load();
     } catch (x) { setErr(x.message); }
   }
@@ -42,7 +42,8 @@ export default function Fixed() {
   if (!list) return null;
   const groups = [
     ['fixedIncome', list.filter((r) => r.type === 'income' && !done(r))],
-    ['fixedExpense', list.filter((r) => r.type === 'expense' && !r.total_payments)],
+    ['fixedExpense', list.filter((r) => r.type === 'expense' && !r.total_payments && !r.variable)],
+    ['variableExpense', list.filter((r) => r.variable)],
     ['installments', list.filter((r) => r.type === 'expense' && r.total_payments && !done(r))],
     ['completed', list.filter(done)]];
 
@@ -59,7 +60,8 @@ export default function Fixed() {
               <div className={'fixed-item ' + (r.active ? '' : 'is-paused')} key={r.id}>
                 <div className="row nowrap"><span className="cat-icon">{r.category_icon}</span>
                   <div className="grow"><b>{r.name}</b><div className="muted small">{t('dueOn')} {r.due_day}{!r.active && ` · ${t('paused')}`}</div></div>
-                  <div className="num-r"><b>{fmt(r.amount, r.currency.trim())}</b><div className="muted small">{t('perMonth')}</div></div></div>
+                  <div className="num-r">{r.variable ? <><b>—</b><div className="muted small">{t('amountVaries')}</div></>
+                    : <><b>{fmt(r.amount, r.currency.trim())}</b><div className="muted small">{t('perMonth')}</div></>}</div></div>
                 {r.total_payments && <Installment p={r} showName={false} />}
                 <div className="row">
                   <button className="btn sm" onClick={() => open(r)}>{t('edit')}</button>
@@ -84,10 +86,11 @@ export default function Fixed() {
         <Modal onClose={() => setEdit(null)} title={t(edit.id ? 'edit' : 'add')}>
           <form onSubmit={save}>
             <div className="seg" style={{ marginBottom: 12 }}>{['expense', 'income'].map((ty) => (
-              <button type="button" key={ty} className={edit.type === ty ? 'on' : ''} style={{ flex: 1 }} onClick={() => set({ type: ty, category_id: '' })}>{t(ty)}</button>))}</div>
+              <button type="button" key={ty} className={edit.type === ty ? 'on' : ''} style={{ flex: 1 }} onClick={() => set({ type: ty, category_id: '', ...(ty === 'income' && { variable: false }) })}>{t(ty)}</button>))}</div>
             <label>{t('name')}<input name="name" placeholder={t('nameExample')} maxLength={80} value={edit.name} onChange={(e) => set({ name: e.target.value })} required /></label>
             <div className="row nowrap">
-              <label style={{ flex: 2 }}>{t('amount')} ({t('perMonth')})<input name="amount" type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => set({ amount: e.target.value })} required /></label>
+              {edit.variable ? <p className="muted small" style={{ flex: 2, alignSelf: 'center' }}>💡 {t('variableHint')}</p>
+              : <label style={{ flex: 2 }}>{t('amount')} ({t('perMonth')})<input name="amount" type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => set({ amount: e.target.value })} required /></label>}
               <label style={{ flex: 1 }}>{t('currency')}<select value={edit.currency} onChange={(e) => set({ currency: e.target.value })}>
                 {[...new Set([edit.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label></div>
             <label>{t('category')}<select name="category" value={edit.category_id} onChange={(e) => set({ category_id: e.target.value })} required>
@@ -96,8 +99,9 @@ export default function Fixed() {
               <label style={{ flex: 1 }}>{t('dueDay')}<input name="due" type="number" min="1" max="31" value={edit.due_day} onChange={(e) => set({ due_day: e.target.value })} required /></label>
               <label style={{ flex: 1 }}>{t('payment')}<select value={edit.payment_method} onChange={(e) => set({ payment_method: e.target.value })}>
                 {PAYMENTS.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label></div>
-            <label>{t('kind')}<select name="kind" value={edit.installment ? 'i' : 'n'} onChange={(e) => set({ installment: e.target.value === 'i' })}>
-              <option value="n">{t('noEnd')}</option><option value="i">{t('isInstallment')}</option></select></label>
+            <label>{t('kind')}<select name="kind" value={edit.variable ? 'v' : edit.installment ? 'i' : 'n'} onChange={(e) => set({ installment: e.target.value === 'i', variable: e.target.value === 'v' })}>
+              <option value="n">{t('noEnd')}</option><option value="i">{t('isInstallment')}</option>
+              {edit.type === 'expense' && <option value="v">{t('isVariable')}</option>}</select></label>
             {edit.installment && <div className="row nowrap">
               <label style={{ flex: 1 }}>{t('alreadyPaid')}<input name="before" type="number" min="0" max="599" value={edit.paid_before} onChange={(e) => set({ paid_before: e.target.value })} required /></label>
               <label style={{ flex: 1 }}>{t('howMany')}<input name="total" type="number" min="1" max="600" value={edit.total_payments} onChange={(e) => set({ total_payments: e.target.value })} required /></label></div>}

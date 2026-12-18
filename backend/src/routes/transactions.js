@@ -34,7 +34,7 @@ async function setReceipts(userId, txId, ids) {
 
 const SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
     COALESCE((SELECT array_agg(rc.id ORDER BY rc.position, rc.id) FROM receipts rc WHERE rc.transaction_id=t.id), '{}') AS receipt_ids,
-    r.total_payments, r.paid_before + (SELECT COALESCE(SUM(x.covers),0) FROM transactions x WHERE x.recurring_id=r.id AND x.recurring_month<=t.recurring_month)::int AS payment_no
+    r.total_payments, COALESCE(r.variable, FALSE) AS variable, r.paid_before + (SELECT COALESCE(SUM(x.covers),0) FROM transactions x WHERE x.recurring_id=r.id AND x.recurring_month<=t.recurring_month)::int AS payment_no
   FROM transactions t JOIN categories c ON c.id=t.category_id LEFT JOIN recurring r ON r.id=t.recurring_id`;
 
 router.get('/', async (req, res) => {
@@ -56,14 +56,23 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
-// Fixed expenses that belong to a month (by the month they are for, not the day they were paid), paid or not.
+// Checklist of fixed and variable expenses for a month:
+//  - entries for that month (paid or not),
+//  - earlier months' entries still not paid ("last month"),
+//  - earlier months' entries paid during this month ("from last month", counted in this month).
 router.get('/fixed-status', async (req, res) => {
   const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : today().slice(0, 7);
   const { rows } = await pool.query(
-    `SELECT t.id, t.note, t.amount, t.currency, t.amount_base, t.paid, t.tx_date, c.icon AS category_icon
-     FROM transactions t JOIN categories c ON c.id=t.category_id
-     WHERE t.user_id=$1 AND t.type='expense' AND t.recurring_id IS NOT NULL AND t.recurring_month=$2
-     ORDER BY t.paid, t.tx_date, t.id`, [req.user.id, month]);
+    `SELECT t.id, t.note, t.amount::float AS amount, t.currency, t.amount_base::float AS amount_base, t.paid, t.tx_date, t.recurring_month,
+       r.variable, c.icon AS category_icon,
+       CASE WHEN t.recurring_month=$2 THEN (CASE WHEN r.variable THEN 'variable' ELSE 'fixed' END)
+            WHEN NOT t.paid THEN 'earlier_unpaid' ELSE 'earlier_paid' END AS grp
+     FROM transactions t JOIN categories c ON c.id=t.category_id JOIN recurring r ON r.id=t.recurring_id
+     WHERE t.user_id=$1 AND t.type='expense' AND t.recurring_month IS NOT NULL AND (
+       t.recurring_month=$2
+       OR (t.recurring_month<$2 AND NOT t.paid)
+       OR (t.recurring_month<$2 AND t.paid AND t.tx_date >= ($2 || '-01')::date AND t.tx_date < ($2 || '-01')::date + interval '1 month'))
+     ORDER BY t.recurring_month, t.tx_date, t.id`, [req.user.id, month]);
   res.json(rows);
 });
 
@@ -91,10 +100,31 @@ router.put('/:id', async (req, res) => {
 });
 
 // Marks a fixed item as paid today, so it counts in the month whose money paid for it.
+// Marks paid today. amount (optional) sets the amount first: needed for variable expenses, whose entries start at 0.
 router.put('/:id/pay', async (req, res) => {
+  const tx = (await pool.query(
+    `SELECT t.amount, t.currency, u.base_currency FROM transactions t JOIN users u ON u.id=t.user_id
+     WHERE t.id=$1 AND t.user_id=$2 AND NOT t.paid`, [Number(req.params.id) || 0, req.user.id])).rows[0];
+  if (!tx) return res.status(404).json({ error: 'server_error' });
+  const given = req.body?.amount === undefined || req.body?.amount === '' ? null : Math.round(Number(req.body.amount) * 100) / 100;
+  if (given !== null && !(given > 0)) return res.status(400).json({ error: 'amount_needed' });
+  const amount = given ?? Number(tx.amount);
+  if (!(amount > 0)) return res.status(400).json({ error: 'amount_needed' });
+  let rate;
+  try { rate = await getRate(tx.currency.trim(), tx.base_currency.trim(), today()); }
+  catch { return res.status(502).json({ error: 'rate_unavailable' }); }
+  await pool.query('UPDATE transactions SET paid=TRUE, tx_date=$3, amount=$4, rate_to_base=$5, amount_base=$6 WHERE id=$1 AND user_id=$2 AND NOT paid',
+    [Number(req.params.id), req.user.id, today(), amount, rate, Math.round(amount * rate * 100) / 100]);
+  res.json({ ok: true });
+});
+
+// Undo "paid" on a fixed or variable item: back to not paid, on its due date in the month it is for.
+router.put('/:id/unpay', async (req, res) => {
   const r = await pool.query(
-    `UPDATE transactions SET paid=TRUE, tx_date=$3
-     WHERE id=$1 AND user_id=$2 AND NOT paid`, [req.params.id, req.user.id, today()]);
+    `UPDATE transactions t SET paid=FALSE,
+       tx_date = LEAST((t.recurring_month || '-01')::date + (r.due_day - 1), ((t.recurring_month || '-01')::date + interval '1 month' - interval '1 day')::date)
+     FROM recurring r
+     WHERE t.id=$1 AND t.user_id=$2 AND t.paid AND r.id=t.recurring_id AND t.recurring_month IS NOT NULL`, [Number(req.params.id) || 0, req.user.id]);
   r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'server_error' });
 });
 

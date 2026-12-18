@@ -69,6 +69,10 @@ export const dict = {
     d_spentSaved: 'Spent vs saved', d_spent: 'Spent', d_saved: 'Saved', d_ofIncome: 'of income', d_over: 'Over income by', d_noIncome: 'No income yet',
     d_category: 'By category', d_other: 'Other', d_fixedDaily: 'Fixed vs daily', d_fixed: 'Fixed', d_daily: 'Daily',
     fixedThisMonth: 'Fixed expenses this month', paidList: 'Paid', paidOn: 'Paid {d}', quickView: 'This month at a glance', dragHint: 'Tap to open · hold and drag to move up or down',
+    fixedVarThisMonth: 'Fixed & variable expenses this month', fs_fixed: 'Fixed', fs_variable: 'Variable', fs_earlierUnpaid: 'Last month (not paid yet)', fs_earlierPaid: 'From last month (paid this month)',
+    fs_undo: 'Click to move back to not paid', fs_enterAmount: 'Type the amount, then mark paid', fs_variableTag: 'amount varies', amount_needed: 'Type the amount first', amountNeeded: 'Amount needed',
+    variableTab: 'Variable', variableHint: 'A bill every month whose amount changes (electricity, water...). It appears each month as "not paid yet"; type the amount when you mark it paid.',
+    variableExample: 'e.g. Electricity (TNB), Water', variableExpense: 'Variable expenses', amountVaries: 'amount varies', isVariable: 'Amount changes every month (variable)',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -140,5 +144,9 @@ export const dict = {
     d_spentSaved: 'Belanja vs simpan', d_spent: 'Dibelanja', d_saved: 'Disimpan', d_ofIncome: 'drpd pendapatan', d_over: 'Melebihi pendapatan', d_noIncome: 'Tiada pendapatan',
     d_category: 'Ikut kategori', d_other: 'Lain-lain', d_fixedDaily: 'Tetap vs harian', d_fixed: 'Tetap', d_daily: 'Harian',
     fixedThisMonth: 'Perbelanjaan tetap bulan ini', paidList: 'Sudah dibayar', paidOn: 'Dibayar {d}', quickView: 'Ringkasan bulan ini', dragHint: 'Ketik untuk buka · tekan dan seret untuk alih ke atas atau bawah',
+    fixedVarThisMonth: 'Perbelanjaan tetap & berubah bulan ini', fs_fixed: 'Tetap', fs_variable: 'Berubah', fs_earlierUnpaid: 'Bulan lepas (belum dibayar)', fs_earlierPaid: 'Dari bulan lepas (dibayar bulan ini)',
+    fs_undo: 'Klik untuk kembalikan ke belum dibayar', fs_enterAmount: 'Taip amaun, kemudian tanda dibayar', fs_variableTag: 'amaun berubah', amount_needed: 'Taip amaun dahulu', amountNeeded: 'Perlu amaun',
+    variableTab: 'Berubah', variableHint: 'Bil setiap bulan yang amaunnya berubah (elektrik, air...). Ia muncul setiap bulan sebagai "belum dibayar"; taip amaun semasa tanda dibayar.',
+    variableExample: 'cth. Elektrik (TNB), Air', variableExpense: 'Perbelanjaan berubah', amountVaries: 'amaun berubah', isVariable: 'Amaun berubah setiap bulan (berubah)',
   },
 };

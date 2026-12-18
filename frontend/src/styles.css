@@ -265,3 +265,25 @@ label.radio.off{opacity:.55;cursor:default}
 .side-panel .list-item{flex-wrap:nowrap}
 .side-panel .list-item .grow{min-width:0}
 .side-panel .pending .grow{flex:1 1 0}
+
+/* Checklist items and amount box for variable expenses */
+.fs-group{margin-bottom:10px}
+.fs-gtitle{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:8px 0 2px}
+.fs-item{display:block;border-bottom:1px solid var(--border);padding:4px 0}
+.fs-item.busy{opacity:.5}
+.fs-check{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:6px 4px;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:10px}
+.fs-check:hover{background:var(--accent-soft)}
+.fs-check .grow{display:flex;flex-direction:column;min-width:0}
+.fs-box{width:22px;height:22px;border-radius:6px;border:2px solid var(--border);display:grid;place-items:center;flex:none;font-size:.8rem;font-weight:700;color:#fff}
+.is-paid .fs-box{background:var(--green,#16a34a);border-color:var(--green,#16a34a)}
+.is-paid .fs-check b:not(.fs-amt){text-decoration:line-through;text-decoration-color:var(--muted)}
+.fs-amt{white-space:nowrap}
+.fs-item .pay-amount{margin:0 4px 6px 64px}
+.pay-amount{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pay-amount input{width:130px;padding:6px 10px}
+.pay-amount input.invalid{border-color:var(--red,#dc2626)}
+.pay-amount.compact input{width:110px}
+.pay-err{flex-basis:100%}
+.variable-hint{margin:0 0 10px}
+td.acts .pay-amount{display:inline-flex;justify-content:flex-end}
+@media(max-width:700px){.fs-item .pay-amount{margin-left:36px}}

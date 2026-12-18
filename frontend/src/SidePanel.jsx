@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { api } from './api';
 import { useApp } from './store';
 import Installment from './Installment';
+import PayControl from './PayControl';
 import { monthNow, today, DATA_CHANGED, dataChanged } from './currencies';
 
 // A tab on the right edge of every page. It opens a panel with what is due this month, instalments and
@@ -72,7 +73,6 @@ export default function SidePanel() {
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [open]);
 
-  async function pay(id) { await api(`/transactions/${id}/pay`, { method: 'PUT' }); dataChanged(); }
   const due = d?.pending.length || 0;
 
   return (
@@ -91,8 +91,8 @@ export default function SidePanel() {
               <div className="list-item pending" key={r.id}><span className="cat-icon">{r.category_icon}</span>
                 <div className="grow"><b>{r.note}</b><div className="muted small">
                   {r.tx_date < today() ? <span className="unpaid">{t('overdue')}</span> : t('due')} {day(r.tx_date)}</div></div>
-                <div className="sp-right"><b className={r.type === 'income' ? 'pos' : ''}>{r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}</b>
-                  <button className="btn sm" onClick={() => pay(r.id)}>{t(r.type === 'income' ? 'markReceived' : 'markPaid')}</button></div></div>))}
+                <div className="sp-right">{!r.variable && <b className={r.type === 'income' ? 'pos' : ''}>{r.type === 'income' ? '+' : '−'}{fmt(r.amount, r.currency.trim())}</b>}
+                  <PayControl key={r.id + ':' + r.amount} row={r} compact /></div></div>))}
           </section>
           <section className="sp-sec"><div className="card-head"><h3>{t('installments')}</h3><Link to="/fixed">{t('viewAll')}</Link></div>
             {plans.length === 0 && <p className="muted">{t('none')}</p>}

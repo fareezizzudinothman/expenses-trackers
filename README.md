@@ -28,7 +28,8 @@ database/
 - Username + password login/register (first user is admin)
 - Dashboard: totals, three rings in one row (spent vs saved, by category, fixed vs daily, with percentages), 6-month chart, spending pace, budgets, spending by category and payment method
 - Side panel on every page (📋 tab on the right edge, with a count of bills due; drag it up or down to where you like it): upcoming this month with Mark paid, instalments, recent transactions; closes when you click outside it
-- History: ‹ › month arrows, and a "Fixed expenses this month" group (paid / not yet paid, by the month each bill is for)
+- Variable expenses: monthly bills whose amount changes (electricity, water). Add them with the **Variable** tab in the transaction form (or on the Fixed page); each month they appear as "not paid yet" and the amount must be typed in before marking paid
+- History: ‹ › month arrows, and a "Fixed & variable expenses this month" checklist (starts closed): not paid yet (last month, fixed, variable) and paid (fixed, variable, from last month). Click an item to tick it paid, click a paid one to undo
 - Income/expense transactions, multi-currency (rates from frankfurter.app, manual override)
 - Categories (icon, colour) and monthly budgets with progress
 - Fixed monthly income, bills and instalments: added on the 1st as "not paid yet", with progress such as 2 / 10 paid, early settlement, and which month's salary paid for each
