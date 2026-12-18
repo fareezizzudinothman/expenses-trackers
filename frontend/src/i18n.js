@@ -73,6 +73,11 @@ export const dict = {
     fs_undo: 'Click to move back to not paid', fs_enterAmount: 'Type the amount, then mark paid', fs_variableTag: 'amount varies', amount_needed: 'Type the amount first', amountNeeded: 'Amount needed',
     variableTab: 'Variable', variableHint: 'A bill every month whose amount changes (electricity, water...). It appears each month as "not paid yet"; type the amount when you mark it paid.',
     variableExample: 'e.g. Electricity (TNB), Water', variableExpense: 'Variable expenses', amountVaries: 'amount varies', isVariable: 'Amount changes every month (variable)',
+    howItWorks: 'How it works', gotIt: 'Got it',
+    expenseTabHint: 'Money spent once. Take a photo of the receipt to fill in the form, or type it in.',
+    incomeTabHint: 'Money received, like a bonus or refund. A monthly salary is better added on the Fixed page.',
+    checklistHint: 'Tick a bill to mark it paid; tick a paid one to undo. Variable bills need the amount first. New bills appear on the 1st of each month.',
+    panelHint: 'Bills due this month (they leave once paid), running instalments and your latest transactions. Drag the 📋 tab up or down to move it.',
   },
   ms: {
     app: 'Penjejak Perbelanjaan', login: 'Log masuk', register: 'Daftar', logout: 'Log keluar',
@@ -148,5 +153,10 @@ export const dict = {
     fs_undo: 'Klik untuk kembalikan ke belum dibayar', fs_enterAmount: 'Taip amaun, kemudian tanda dibayar', fs_variableTag: 'amaun berubah', amount_needed: 'Taip amaun dahulu', amountNeeded: 'Perlu amaun',
     variableTab: 'Berubah', variableHint: 'Bil setiap bulan yang amaunnya berubah (elektrik, air...). Ia muncul setiap bulan sebagai "belum dibayar"; taip amaun semasa tanda dibayar.',
     variableExample: 'cth. Elektrik (TNB), Air', variableExpense: 'Perbelanjaan berubah', amountVaries: 'amaun berubah', isVariable: 'Amaun berubah setiap bulan (berubah)',
+    howItWorks: 'Cara guna', gotIt: 'Faham',
+    expenseTabHint: 'Wang dibelanjakan sekali. Ambil gambar resit untuk isi borang, atau taip sendiri.',
+    incomeTabHint: 'Wang diterima, seperti bonus atau bayaran balik. Gaji bulanan lebih baik ditambah di halaman Tetap.',
+    checklistHint: 'Tanda bil untuk dibayar; tanda yang sudah dibayar untuk batal. Bil berubah perlu amaun dahulu. Bil baharu muncul pada 1 haribulan.',
+    panelHint: 'Bil bulan ini (hilang selepas dibayar), ansuran yang berjalan dan transaksi terkini. Seret tab 📋 ke atas atau bawah untuk mengalihnya.',
   },
 };

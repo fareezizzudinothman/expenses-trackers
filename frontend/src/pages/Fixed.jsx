@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import Modal from '../Modal';
 import Installment from '../Installment';
 import { CURRENCIES, PAYMENTS } from '../currencies';
@@ -49,9 +50,9 @@ export default function Fixed() {
 
   return (
     <>
-      <div className="page-head"><h1>{t('fixedTitle')}</h1><div className="spacer" />
+      <div className="page-head"><h1>{t('fixedTitle')} <HelpButton page="fixed" /></h1><div className="spacer" />
         <button className="btn primary" onClick={() => open()}>+ {t('add')}</button></div>
-      <p className="muted">{t('fixedHint')}</p>
+      <HelpNote page="fixed" />
       <div className="grid g2e">
         {groups.map(([title, items]) => (
           <section className="card" key={title}><h3>{t(title)}</h3>

@@ -84,6 +84,7 @@ export default function SidePanel() {
       {open && <div className="sp-back" onClick={() => setOpen(false)} />}
       <aside className={'side-panel' + (open ? ' open' : '')} aria-hidden={!open}>
         <div className="sp-head"><h2>{t('quickView')}</h2><button className="btn sm" aria-label={t('close')} onClick={() => setOpen(false)}>✕</button></div>
+        <p className="muted small sp-hint">💡 {t('panelHint')}</p>
         {d && (<>
           <section className="sp-sec"><div className="card-head"><h3>{t('upcoming')}</h3><Link to="/fixed">{t('viewAll')}</Link></div>
             {d.pending.length === 0 && <p className="muted">✓ {t('allPaid')}</p>}

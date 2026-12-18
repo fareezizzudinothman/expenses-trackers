@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import Modal from '../Modal';
 import { ReceiptImage, ReceiptViewer, PhotoButtons } from '../Receipt';
 import { CURRENCIES, PAYMENTS, monthNow, today, shiftMonth, DATA_CHANGED, dataChanged } from '../currencies';
@@ -118,8 +119,9 @@ export default function Transactions() {
 
   return (
     <>
-      <div className="page-head"><h1>{t('transactions')}</h1><div className="spacer" />
+      <div className="page-head"><h1>{t('transactions')} <HelpButton page="transactions" /></h1><div className="spacer" />
         <button className="btn primary" onClick={() => open()}>+ {t('addTx')}</button></div>
+      <HelpNote page="transactions" />
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="row">
           <div className="month-nav">
@@ -190,6 +192,7 @@ export default function Transactions() {
                 <button type="button" key={k} className={tab === k ? 'on' : ''} style={{ flex: 1 }}
                   onClick={() => setTab(k)}>{t(k === 'variable' ? 'variableTab' : k)}</button>))}
             </div>
+            {!edit.variable && !edit.id && <p className="muted small tab-hint">💡 {t(edit.type === 'income' ? 'incomeTabHint' : 'expenseTabHint')}</p>}
             {edit.variable ? <VariableFields edit={edit} setEdit={setEdit} cats={cats} t={t} /> : <>
             <div className="row">
               <label style={{ flex: 2 }}>{t('amount')}<input type="number" step="0.01" min="0.01" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} required /></label>

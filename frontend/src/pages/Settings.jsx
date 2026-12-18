@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, download } from '../api';
 import { useApp } from '../store';
+import { HelpButton, HelpNote } from '../Help';
 import { Swatches } from '../App';
 import { CURRENCIES } from '../currencies';
 
@@ -35,7 +36,8 @@ export default function Settings() {
 
   return (
     <>
-      <div className="page-head"><h1>{t('settings')}</h1>{msg && <span className="chip">{msg}</span>}</div>
+      <div className="page-head"><h1>{t('settings')} <HelpButton page="settings" /></h1>{msg && <span className="chip">{msg}</span>}</div>
+      <HelpNote page="settings" />
       <div className="grid g2e">
         <div className="card mobile-only"><h3>{t('accent')}</h3><Swatches /></div>
         <div className="card"><h3>{t('baseCurrency')}</h3>
