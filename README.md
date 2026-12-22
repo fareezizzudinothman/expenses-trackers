@@ -14,15 +14,34 @@ Expense tracker web app (desktop dashboard) and installable PWA (smartphone).
 ```
 database/
   connection/   DB connection files (gitignored, only *.example committed)
-  script/       SQL schema / queries (dbcore)
+  script/       SQL patches (001-010 = current schema), run manually; script/migration/ = export/dump tools
   migration/    Backup dumps created from the frontend (gitignored)
 .claude/skills/ One skill per feature
 ```
 
 ## Getting started
 1. `cp .env.example .env` and `cp database/connection/db.env.example database/connection/db.env`, then edit values (set a strong `POSTGRES_PASSWORD`, e.g. `openssl rand -hex 16`). Tables are created in the schema `POSTGRES_SCHEMA` (default `expenses_trackers`).
-2. `docker compose up -d --build`
-3. Open http://localhost:1001
+2. `docker compose up -d postgres`, then create the tables yourself (the app never does it), either by restoring a
+   schema dump (`database/script/migration/export_schema_dump.sh` output) or by running the patches in order:
+   ```
+   set -a; source database/connection/db.env; set +a
+   docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE SCHEMA IF NOT EXISTS $POSTGRES_SCHEMA"
+   for f in database/script/[0-9]*.sql; do
+     docker compose exec -T -e PGOPTIONS="-c search_path=$POSTGRES_SCHEMA" postgres \
+       psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" < "$f"
+   done
+   ```
+3. `docker compose up -d --build`, then open http://localhost:1001
+
+## Database management
+**Database schema changes are managed manually through SQL patches. The application does not perform automatic database migrations or restores.**
+
+- Nothing runs DDL at startup: no schema or table creation, no migrations, no restore.
+- A feature that needs a database change ships a patch `database/script/NNN_name.sql` and, where possible, a rollback
+  `database/script/NNN_name.rollback.sql`, with its impact explained. You run it yourself with psql against PostgreSQL
+  (with `search_path` set to the app schema); deployment never runs it.
+- Backups (Settings > Backup) and the dump tools in `database/script/migration/` only write files. Restoring them is done
+  manually outside the application, e.g. `psql -h <server> -U <user> -d <database> -f <file>.sql`.
 
 ## Features
 - Username + password login/register (first user is admin)
@@ -67,9 +86,10 @@ If the AI reader fails for any reason, the free reader is used and the form says
 
 ## Migrate to another server
 1. Settings > Backup > Create backup, download the `.sql` (or copy from `database/migration/`).
-2. On the new server: clone repo, create `.env` and `database/connection/db.env`, `docker compose up -d --build`.
-   To go live **without the dummy data**, use `database/script/migration/` instead (`export_clean.sh` here, `import_production.sh` there; see its README). Dumps from before the tables moved out of `public` are moved into the app schema automatically by `scripts/restore.sh`.
-3. `./scripts/restore.sh database/migration/<file>.sql`
+   To go live **without the dummy data**, make the file with `database/script/migration/export_schema_dump.sh` or `export_full_dump.sh` instead (see its README).
+2. On the new server: clone repo, create `.env` and `database/connection/db.env`, start Postgres.
+3. Restore the file manually with psql (e.g. `psql -h <server> -U <user> -d <database> -f <file>.sql`), then `docker compose up -d --build`.
+   Old dumps from before the tables moved out of `public` restore into `public`: move the tables into the app schema by hand.
 
 ## Git workflow
 `main` is stable. Every feature gets its own branch (`feature/<name>`), commits, and a skill in `.claude/skills/<name>/`.

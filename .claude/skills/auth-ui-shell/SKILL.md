@@ -4,7 +4,7 @@ description: Username/password auth (JWT), app shell, BM/EN language switch, lig
 ---
 
 - Backend: `backend/src/auth.js` (register/login/me/password, `requireAuth`, `requireAdmin`). First registered user = admin.
-- Migrations: `database/script/NNN_name.sql`, applied once each at API start by `backend/src/migrate.js`.
+- DB changes: `database/script/NNN_name.sql` (+ `.rollback.sql`), run manually by the user. The API never runs migrations.
 - Frontend: `frontend/src/store.jsx` (user, lang, theme, `t()`, `fmt()`), `i18n.js` (add every string in BOTH `en` and `ms`), `styles.css` (CSS vars; `data-theme`, `data-accent`).
 - Language/theme persist in localStorage and on the user row (`PUT /api/auth/me`).
 - PWA: `vite.config.js` (vite-plugin-pwa); icons in `frontend/public`. Layout: sidebar on desktop, bottom nav on mobile (<860px).

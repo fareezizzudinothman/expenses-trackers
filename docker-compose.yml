@@ -18,7 +18,6 @@ services:
       - database/connection/db.env
     volumes:
       - ./database/migration:/app/migration
-      - ./database/script:/app/script:ro
     depends_on:
       postgres:
         condition: service_healthy

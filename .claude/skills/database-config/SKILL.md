@@ -9,8 +9,8 @@ description: Postgres connection settings (user, password, database name, schema
 
 ## How the app uses them
 - `backend/src/db.js`: the pool connects with these values and sets `search_path` to `POSTGRES_SCHEMA` (name must match `^[a-z_][a-z0-9_]*$`). SQL uses plain table names.
-- `backend/src/migrate.js`: `CREATE SCHEMA IF NOT EXISTS` before migrations, so a fresh install builds everything inside the schema.
-- Backup button (`pg_dump --no-owner`) and `scripts/restore.sh` read the same env. `restore.sh` moves tables restored into `public` (old dumps) into the app schema.
+- No automatic migrations: on a fresh install the user creates the schema and runs `database/script/NNN_*.sql` (or restores a schema dump) manually; see README "Getting started".
+- Backup button (`pg_dump --no-owner`) reads the same env. Restores are manual (psql), outside the app.
 - The postgres container only uses `POSTGRES_USER/PASSWORD/DB` when its data volume is first created. Changing `db.env` later does NOT rename anything: do it in SQL.
 
 ## Changing them on an existing install (keeps data)

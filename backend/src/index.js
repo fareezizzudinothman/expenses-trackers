@@ -1,7 +1,6 @@
 require('express-async-errors');
 const express = require('express');
 const pool = require('./db');
-const migrate = require('./migrate');
 const { generateAll } = require('./recurring');
 const { router: authRouter, requireAuth } = require('./auth');
 
@@ -30,10 +29,8 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'server_error' });
 });
 
+// No automatic migrations: database schema changes are applied manually as SQL patches (see README).
 (async () => {
-  for (let i = 0; i < 20; i++) {
-    try { await migrate(); break; } catch (e) { console.error('migrate retry', e.message); await new Promise((r) => setTimeout(r, 2000)); }
-  }
   const tick = async () => {
     await generateAll().catch((e) => console.error('fixed items', e.message));
     // photos scanned but never saved with a transaction

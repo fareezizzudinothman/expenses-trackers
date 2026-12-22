@@ -5,4 +5,4 @@ description: The list of payment methods (cash, debit/credit card, QR Pay, e-wal
 
 - Server list and cleaning: `backend/src/payments.js` (`PAY`, `payment(value, fallback)`; old names such as `card` map to new ones, so old CSV files still import).
 - Browser list (same order): `PAYMENTS` in `frontend/src/currencies.js`; each key needs a label in both languages in `frontend/src/i18n.js`.
-- Renaming a stored key needs a migration in `database/script/` that updates `transactions` and `recurring` (see `009_receipt_pages_payments.sql`, which turned `card` into `debit_card`).
+- Renaming a stored key needs a manual SQL patch in `database/script/` (plus rollback) that updates `transactions` and `recurring` (see `009_receipt_pages_payments.sql`, which turned `card` into `debit_card`).
