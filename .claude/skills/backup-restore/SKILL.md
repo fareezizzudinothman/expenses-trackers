@@ -5,4 +5,4 @@ description: Admin DB backup (pg_dump into database/migration) and restore for s
 
 - Settings > Backup (admin = first registered user): `POST /api/backup` writes `database/migration/backup_YYYYMMDD_HHMMSS.sql` (api image has `pg_dump`). List/download/delete via `/api/backup`.
 - Dumps are gitignored (contain personal data). Copy the file to the new server.
-- Migrate: install the app on the new server, then `./scripts/restore.sh database/migration/<file>.sql` (dump uses `--clean --if-exists`).
+- Migrate: restore the dump manually with psql on the new server (dump uses `--clean --if-exists`), then start the app. The app has no restore script or endpoint.
