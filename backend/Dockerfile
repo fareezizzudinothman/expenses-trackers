@@ -1,5 +1,5 @@
 FROM node:22-alpine
-RUN apk add --no-cache postgresql16-client tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-msa
+RUN apk add --no-cache postgresql17-client tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-msa
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
