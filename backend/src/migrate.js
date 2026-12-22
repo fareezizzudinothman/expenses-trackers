@@ -5,6 +5,7 @@ const pool = require('./db');
 
 module.exports = async function migrate() {
   const dir = process.env.SCRIPT_DIR || '/app/script';
+  await pool.query(`CREATE SCHEMA IF NOT EXISTS ${pool.schema}`); // name is checked in db.js
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();

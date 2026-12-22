@@ -20,7 +20,7 @@ database/
 ```
 
 ## Getting started
-1. `cp .env.example .env` and `cp database/connection/db.env.example database/connection/db.env`, then edit values.
+1. `cp .env.example .env` and `cp database/connection/db.env.example database/connection/db.env`, then edit values (set a strong `POSTGRES_PASSWORD`, e.g. `openssl rand -hex 16`). Tables are created in the schema `POSTGRES_SCHEMA` (default `expenses_trackers`).
 2. `docker compose up -d --build`
 3. Open http://localhost:1001
 
@@ -67,7 +67,7 @@ If the AI reader fails for any reason, the free reader is used and the form says
 
 ## Migrate to another server
 1. Settings > Backup > Create backup, download the `.sql` (or copy from `database/migration/`).
-2. On the new server: clone repo, create `.env` and `database/connection/db.env`, `docker compose up -d --build`.
+2. On the new server: clone repo, create `.env` and `database/connection/db.env`, `docker compose up -d --build`. Dumps from before the tables moved out of `public` are moved into the app schema automatically by `scripts/restore.sh`.
 3. `./scripts/restore.sh database/migration/<file>.sql`
 
 ## Git workflow
