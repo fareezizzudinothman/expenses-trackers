@@ -25,3 +25,14 @@ the API only applies `database/script/*.sql` at the top level.
    Existing user/database are kept (password updated); the `expenses_trackers` schema is replaced. Postgres 12+ (tested 13 and 16).
 3. Point the app at it in `database/connection/db.env`: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`,
    `POSTGRES_DB`, `POSTGRES_SCHEMA=expenses_trackers`.
+
+## Schema only (existing database and user on the server)
+
+`database/script/migration/export_schema_dump.sh` writes two files to `database/migration/`:
+- `expensestracker_schema_<time>.sql`: schema `expenses_trackers` + tables + data (no dummy data)
+- `expensestracker_schema_structure_<time>.sql`: schema + tables, no data
+
+No user/database is created; objects belong to whoever runs it. Plain SQL (INSERTs, no psql commands), so it also
+runs in pgAdmin/DBeaver. Connect to the target database as the app's user and run it:
+`psql -h <server> -U <user> -d <database> -f expensestracker_schema_<time>.sql`. It replaces the
+`expenses_trackers` schema only. Then set `POSTGRES_SCHEMA=expenses_trackers` (and the other connection values) in `db.env`.

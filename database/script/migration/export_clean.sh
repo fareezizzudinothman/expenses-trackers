@@ -10,7 +10,8 @@ SCHEMA="${POSTGRES_SCHEMA:-expenses_trackers}"
 TMP=export_clean_tmp
 OUT="database/migration/production_$(date +%Y%m%d_%H%M%S).sql"
 sql() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" "$@"; }
-dump() { docker compose exec -T postgres pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" -n "$SCHEMA" "$1"; }
+# PGDUMP_EXTRA (optional) adds pg_dump options to the final file, e.g. --column-inserts
+dump() { docker compose exec -T postgres pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" -n "$SCHEMA" "$@"; }
 
 sql -d postgres -c "DROP DATABASE IF EXISTS $TMP" -c "CREATE DATABASE $TMP"
 trap 'sql -d postgres -c "DROP DATABASE IF EXISTS $TMP" >/dev/null 2>&1 || true' EXIT
@@ -23,7 +24,7 @@ LEFT=$(sql -d "$TMP" -At -c "SELECT (SELECT count(*) FROM $SCHEMA.transactions W
                               + (SELECT count(*) FROM $SCHEMA.recurring WHERE name ILIKE '%(dummy)%')")
 [ "$LEFT" = 0 ] || { echo "ERROR: $LEFT dummy rows left; nothing written."; exit 1; }
 
-dump "$TMP" > "$OUT"
+dump ${PGDUMP_EXTRA:-} "$TMP" > "$OUT"
 echo
 echo "What will be copied to production:"
 sql -d "$TMP" -c "SELECT 'users' AS data, count(*) FROM $SCHEMA.users UNION ALL
