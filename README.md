@@ -67,7 +67,8 @@ If the AI reader fails for any reason, the free reader is used and the form says
 
 ## Migrate to another server
 1. Settings > Backup > Create backup, download the `.sql` (or copy from `database/migration/`).
-2. On the new server: clone repo, create `.env` and `database/connection/db.env`, `docker compose up -d --build`. Dumps from before the tables moved out of `public` are moved into the app schema automatically by `scripts/restore.sh`.
+2. On the new server: clone repo, create `.env` and `database/connection/db.env`, `docker compose up -d --build`.
+   To go live **without the dummy data**, use `database/script/migration/` instead (`export_clean.sh` here, `import_production.sh` there; see its README). Dumps from before the tables moved out of `public` are moved into the app schema automatically by `scripts/restore.sh`.
 3. `./scripts/restore.sh database/migration/<file>.sql`
 
 ## Git workflow
