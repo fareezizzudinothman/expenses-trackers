@@ -16,6 +16,7 @@ Expenses tracker: React (Vite) PWA + Node.js API + PostgreSQL, behind nginx, all
 - Tables live in the Postgres schema named by `POSTGRES_SCHEMA` (default `expenses_trackers`), not `public`. The pool sets `search_path`, so SQL uses plain table names; never write `public.` in queries or migrations.
 - Multi-currency: each transaction stores its own currency.
 - Auth: username + password only (no Google, no email).
+- Dummy/test data must contain "(dummy)" in its name/note (test users start with `zz_`), so `database/script/migration/export_clean.sh` can leave it out when moving to production.
 - Backup button = pg_dump into `database/migration/` (for server migration). Import/export of data (CSV) is a separate feature.
 - Transactions have a `paid` flag. Unpaid ones must never count in totals or budgets.
 - Variable expenses (`recurring.variable`): each month's entry starts with amount 0 and not paid; it can only be marked paid with an amount (`PUT /api/transactions/:id/pay {amount}`).
