@@ -11,3 +11,17 @@
 
 The `.sql` files are git-ignored (they hold personal data). Files in this folder are not run as migrations:
 the API only applies `database/script/*.sql` at the top level.
+
+## Your own Postgres server (already running, not this app's container)
+
+1. **Here:** `database/script/migration/export_full_dump.sh` → `database/migration/expensestracker_full_<time>.sql`
+   (same dummy rules). One file that creates the login user, the database, schema `expenses_trackers`, tables and data.
+   It contains no password.
+2. Copy it to the server privately, then restore as a superuser:
+   ```
+   psql -h <server> -U postgres -v pw='<new strong password>' -f expensestracker_full_<time>.sql
+   ```
+   Optional names: `-v user=<login> -v db=<database>` (default `iprexpensestrackers` / `pdb`).
+   Existing user/database are kept (password updated); the `expenses_trackers` schema is replaced. Postgres 12+ (tested 13 and 16).
+3. Point the app at it in `database/connection/db.env`: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`,
+   `POSTGRES_DB`, `POSTGRES_SCHEMA=expenses_trackers`.
